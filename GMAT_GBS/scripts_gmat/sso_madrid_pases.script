@@ -1,0 +1,85 @@
+%==========================================================================
+% sso_madrid_pases.script  -  Prueba 2 de la guia
+% Orbita heliosincrona a 600 km y pases sobre Madrid (elevacion > 5 deg)
+% durante 1 dia. Integrador de GMAT (PrinceDormand78), todavia no el GBS.
+%
+% No se usa ContactLocator (falla por la API en R2026a): se usa un sistema
+% topocentrico en Madrid, donde la declinacion DEC es la elevacion, y se
+% propaga hasta que DEC cruza 5 deg.
+%==========================================================================
+
+%----------------------------------------
+% Satelite: SSO a 600 km
+%----------------------------------------
+Create Spacecraft Sat;
+Sat.DateFormat       = UTCGregorian;
+Sat.Epoch            = '01 Jan 2026 00:00:00.000';
+Sat.CoordinateSystem = EarthMJ2000Eq;
+Sat.DisplayStateType = Keplerian;
+Sat.SMA  = 6978.137;
+Sat.ECC  = 0.001;
+Sat.INC  = 97.79;
+Sat.RAAN = 0;
+Sat.AOP  = 0;
+Sat.TA   = 0;
+
+%----------------------------------------
+% Estacion de tierra: Madrid
+%----------------------------------------
+Create GroundStation Madrid;
+Madrid.CentralBody           = Earth;
+Madrid.StateType             = Spherical;
+Madrid.HorizonReference      = Ellipsoid;
+Madrid.Location1             = 40.4168;     % latitud  [deg]
+Madrid.Location2             = 356.2962;    % longitud [deg] (= -3.7038)
+Madrid.Location3             = 0.667;       % altitud  [km]
+Madrid.MinimumElevationAngle = 5;
+
+% Sistema topocentrico: en el, Sat.MadridTopo.DEC = elevacion sobre Madrid
+Create CoordinateSystem MadridTopo;
+MadridTopo.Origin = Madrid;
+MadridTopo.Axes   = Topocentric;
+
+%----------------------------------------
+% Fuerzas: JGM-2 4x4 + Sol y Luna puntuales
+%----------------------------------------
+Create ForceModel FM;
+FM.CentralBody                  = Earth;
+FM.PrimaryBodies                = {Earth};
+FM.GravityField.Earth.Degree    = 4;
+FM.GravityField.Earth.Order     = 4;
+FM.GravityField.Earth.PotentialFile = 'JGM2.cof';
+FM.PointMasses                  = {Sun, Luna};
+FM.Drag                         = None;
+FM.SRP                          = Off;
+
+Create Propagator Prop;
+Prop.FM              = FM;
+Prop.Type            = PrinceDormand78;
+Prop.InitialStepSize = 60;
+Prop.Accuracy        = 1e-12;
+Prop.MinStep         = 0;
+Prop.MaxStep         = 600;
+
+%----------------------------------------
+% Salida: un renglon por cada cruce de 5 deg (entrada o salida)
+%----------------------------------------
+Create ReportFile Pases;
+Pases.Filename     = 'pases_madrid.txt';
+Pases.WriteHeaders = true;
+Pases.Precision    = 12;
+
+Create Variable t_fin;
+
+%==========================================================================
+BeginMissionSequence;
+
+t_fin = Sat.A1ModJulian + 1;          % 1 dia
+
+While Sat.A1ModJulian < t_fin
+   % Para cuando la elevacion cruza 5 deg (entrada o salida) o se acaba el dia
+   Propagate Prop(Sat) {Sat.MadridTopo.DEC = 5, Sat.A1ModJulian = t_fin};
+   Report Pases Sat.UTCGregorian Sat.MadridTopo.DEC Sat.EarthMJ2000Eq.RAAN;
+   % Avanza 5 s para no volver a detectar el mismo cruce
+   Propagate Prop(Sat) {Sat.ElapsedSecs = 5};
+EndWhile
