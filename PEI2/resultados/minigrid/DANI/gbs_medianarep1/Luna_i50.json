@@ -1,0 +1,99 @@
+{
+ "caso_id": "Luna_i50",
+ "caso": {
+  "caso_id": "Luna_i50",
+  "script": "Luna_i50.script",
+  "inc": 50.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "ta": 0.0,
+  "epoca": "24 Apr 1972 22:00:00.000",
+  "grado": 50,
+  "horizonte_dias": 120,
+  "estado_LunaMJ2000Eq": [
+   1832.786783541495,
+   114.5306359665774,
+   0.0,
+   -0.03031622635410935,
+   0.4851381337381174,
+   1.560846316777876
+  ]
+ },
+ "config": {
+  "integrador": "gbs",
+  "rtol": 1e-10,
+  "atol": 1e-10,
+  "opciones": {},
+  "horizonte_dias": 120,
+  "radio_choque": 1738.2,
+  "efemerides_s": 0.0
+ },
+ "resultado": {
+  "vida_dias": 120.0,
+  "choco": false
+ },
+ "t_pared_s": 134.35512550000567,
+ "mcp": {
+  "integrator": "gbs",
+  "integrator_file": "D:\\Escritorio\\MUSE\\Mates\\AM1_Grupo_2\\PEI2\\integradores\\gbs.py",
+  "spacecraft": "Sat",
+  "force_model": "FM",
+  "central_body": "Luna",
+  "epoch_utc": "24 Apr 1972 22:00:00.000",
+  "epoch_a1mjd": 11432.41678280534,
+  "frame": "MJ2000Eq centred on Luna (km, km/s)",
+  "duration_s": 10368000.0,
+  "rtol": 1e-10,
+  "atol": 1e-10,
+  "options": {},
+  "initial_state": [
+   1832.7867835414945,
+   114.53063596657739,
+   0.0,
+   -0.030316226354109355,
+   0.4851381337381174,
+   1.560846316777876
+  ],
+  "final_state": [
+   -1249.551634314441,
+   504.5782850856351,
+   -1255.4729717532528,
+   -0.16094413911154226,
+   -1.5556307771950981,
+   -0.45835566202568057
+  ],
+  "final_time_s": 10368000.0,
+  "steps": 42970,
+  "stats": {
+   "version": "gbs (= v4: base + M1 + R + M2 + M3)",
+   "secuencia": "armonica",
+   "nfev": 2530887,
+   "n_aceptados": 42970,
+   "n_rechazados": 129,
+   "k_medio": 7.084966255527112,
+   "h_min": 27.871045418083668,
+   "h_max": 333.5709928997843,
+   "parada": false,
+   "t_parada": null
+  },
+  "timing": {
+   "nfev": 2530887,
+   "total_s": 132.25792920000094,
+   "inside_gmat_s": 98.60599840384384,
+   "integrator_s": 33.6519307961571,
+   "fraction_inside_gmat": 0.7455583117041813
+  },
+  "derivative_method": "rvector",
+  "stop": {
+   "radius_km": 1738.2,
+   "stopped": false,
+   "lifetime_s": 10368000.0,
+   "lifetime_days": 120.0
+  },
+  "output_dir": "C:\\Users\\Dani\\AppData\\Local\\gmat-mcp\\sessions\\9f43072b793e4268ac3e3c2f0951e87e\\custom\\e00d265683a44204af8ff6dd08394ac9",
+  "session_id": "9f43072b793e4268ac3e3c2f0951e87e",
+  "generation": 5
+ }
+}
