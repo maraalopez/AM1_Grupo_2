@@ -1,5 +1,10 @@
 # Prueba lunar: órbita tipo PFS-2 — nuestro GBS (MCP) frente a GMAT
 
+> **Qué valida esta prueba:** el integrador (GBS frente a PrinceDormand78 con la misma física).
+> **Qué no:** la vida real del PFS-2. El satélite real duró 35 días y la prueba de Mara 32,8;
+> esta órbita choca a los 12,1 días por sus condiciones iniciales (nodo, AOP, época). Para el
+> barrido hay que partir del script de Mara.
+
 ## Caso
 
 | | |
@@ -29,7 +34,7 @@ La gravedad lunar hace crecer la excentricidad sin parar y el periapsis baja has
 **Choque a los 12,106 días (7 May 1972 00:32 UTC)** con e = 0,0547, justo el valor teórico
 de choque 100 / 1838 ≈ 0,054. La nave llega rozando: velocidad radial ≈ 0,13 m/s.
 
-Nota: el PFS-2 real duró 35 días y Mara obtuvo 47 días con otras condiciones iniciales (nodo,
+Nota: el PFS-2 real duró 35 días y Mara obtuvo 32,8 días (guía de órbitas bajas) con otras condiciones iniciales (nodo,
 argumento del periapsis, época exacta). La vida útil depende mucho de RAAN y AOP, no solo de
 la inclinación; para el barrido habrá que fijarlos (o barrerlos también).
 
