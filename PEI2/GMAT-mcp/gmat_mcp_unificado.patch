@@ -1,0 +1,1439 @@
+diff --git a/src/gmat_mcp/config.py b/src/gmat_mcp/config.py
+index 1ff1af6..27970ec 100644
+--- a/src/gmat_mcp/config.py
++++ b/src/gmat_mcp/config.py
+@@ -47,6 +47,9 @@ class Settings(BaseModel):
+     desktop_discovery_dir: Path = Field(
+         default_factory=lambda: user_data_path("gmat-mcp", appauthor=False) / "desktops"
+     )
++    # Carpeta con los integradores propios (p. ej. gbs.py) que usa propagate_custom.
++    # La fija quien configura el servidor; el cliente MCP solo elige el nombre del módulo.
++    integrators_dir: Path | None = None
+ 
+ 
+ class Config(BaseModel):
+@@ -74,6 +77,8 @@ def load_config(path: Path | None = None) -> Config:
+ 
+     config.server.data_dir = absolute(config.server.data_dir)
+     config.server.desktop_discovery_dir = absolute(config.server.desktop_discovery_dir)
++    if config.server.integrators_dir is not None:
++        config.server.integrators_dir = absolute(config.server.integrators_dir)
+     for profile in config.profiles.values():
+         profile.root = installation_root(absolute(profile.root))
+         if profile.startup_file:
+diff --git a/src/gmat_mcp/gbs_plots.py b/src/gmat_mcp/gbs_plots.py
+new file mode 100644
+index 0000000..d11b12e
+--- /dev/null
++++ b/src/gmat_mcp/gbs_plots.py
+@@ -0,0 +1,258 @@
++"""Gráficas de los resultados de propagate_custom (nuestro GBS con la física de GMAT).
++
++Se ejecuta en el servidor (que tiene matplotlib), no en el worker de GMAT.
++Lee la carpeta de resultados de una llamada: result.json, la efeméride CSV y,
++si existe, history.csv.
++"""
++
++from __future__ import annotations
++
++import json
++import math
++from pathlib import Path
++
++from .errors import GmatError
++
++# Constantes que usa GMAT por defecto
++CUERPOS = {
++    "Earth": {"mu": 398600.4415, "radio": 6378.1363, "nombre": "Tierra",
++              "textura": "ModifiedBlueMarble.jpg"},
++    "Luna": {"mu": 4902.8005821478, "radio": 1738.2, "nombre": "Luna",
++             "textura": "Moon_HermesCelestiaMotherlode.jpg"},
++}
++
++
++def buscar_resultado(carpeta_custom: Path, output_dir: str | None) -> dict:
++    """result.json de una llamada a propagate_custom (por defecto, la más reciente)."""
++    if output_dir:
++        carpeta = Path(output_dir)
++        if carpeta.parent.resolve() != carpeta_custom.resolve():
++            carpeta = carpeta_custom / carpeta.name
++    else:
++        carpetas = sorted((p for p in carpeta_custom.glob("*") if (p / "result.json").is_file()),
++                          key=lambda p: (p / "result.json").stat().st_mtime)
++        if not carpetas:
++            raise GmatError("RESULTS_UNAVAILABLE", "Esta sesión no tiene resultados de propagate_custom")
++        carpeta = carpetas[-1]
++    archivo = carpeta / "result.json"
++    if not archivo.is_file():
++        raise GmatError("INVALID_ARGUMENT", f"No hay result.json en {carpeta}")
++    resultado = json.loads(archivo.read_text(encoding="utf-8"))
++    resultado["_carpeta"] = str(carpeta)
++    return resultado
++
++
++def leer_efemeride(resultado: dict):
++    """(t [s], A1ModJulian, estados [km, km/s]) de la efeméride CSV."""
++    from numpy import loadtxt
++
++    csv = (resultado.get("ephemeris") or {}).get("csv")
++    if not csv or not Path(csv).is_file():
++        raise GmatError("RESULTS_UNAVAILABLE",
++                        "Ese resultado no tiene efeméride CSV: repetir con ephemeris_step_s > 0")
++    datos = loadtxt(csv, delimiter=",", skiprows=1, ndmin=2)
++    return datos[:, 0], datos[:, 1], datos[:, 2:8], Path(csv)
++
++
++def leer_historia(resultado: dict):
++    """(t [s], estados) de history.csv; si no hay, de la efeméride."""
++    from numpy import loadtxt
++
++    ruta = (resultado.get("history") or {}).get("path")
++    if ruta and Path(ruta).is_file():
++        datos = loadtxt(ruta, delimiter=",", skiprows=1, ndmin=2)
++        return datos[:, 0], datos[:, 1:7], Path(ruta)
++    t, _, X, ruta = leer_efemeride(resultado)
++    return t, X, ruta
++
++
++def angulo_rotacion_grados(cuerpo: str, a1_mjd):
++    """Ángulo de rotación del cuerpo respecto a los ejes MJ2000Eq (aproximado).
++
++    Tierra: tiempo sidéreo medio de Greenwich (IAU 1982).
++    Luna: modelo IAU de rotación, W = 38.3213 + 13.17635815 d (sin términos periódicos).
++    A1 -> UTC: A1 = TAI + 0.0343817 s y TAI - UTC = 37 s (desde 2017).
++    """
++    jd = a1_mjd + 2430000.0 - (37.0 + 0.0343817) / 86400.0
++    d = jd - 2451545.0
++    if cuerpo == "Luna":
++        return (38.3213 + 13.17635815 * d) % 360.0
++    T = d / 36525.0
++    return (280.46061837 + 360.98564736629 * d + 0.000387933 * T**2 - T**3 / 38710000.0) % 360.0
++
++
++def a_ejes_del_cuerpo(cuerpo: str, X, a1):
++    """Posiciones en ejes fijos al cuerpo (para la traza): lon, lat en grados."""
++    from numpy import arcsin, arctan2, cos, degrees, radians, sin, stack
++    from numpy.linalg import norm
++
++    r = X[:, :3]
++    if cuerpo == "Luna":
++        # Polo norte de la Luna (IAU): alfa0 = 269.9949 deg, delta0 = 66.5392 deg
++        a0, d0 = radians(269.9949), radians(66.5392)
++        # Ejes intermedios: z = polo, x = nodo del ecuador lunar sobre el ecuador de J2000
++        # (desde ahí mide la IAU el ángulo W)
++        x1 = stack([-sin(a0), cos(a0), 0.0])
++        z1 = stack([cos(d0) * cos(a0), cos(d0) * sin(a0), sin(d0)])
++        y1 = stack([z1[1] * x1[2] - z1[2] * x1[1], z1[2] * x1[0] - z1[0] * x1[2],
++                    z1[0] * x1[1] - z1[1] * x1[0]])
++        r = stack([r @ x1, r @ y1, r @ z1], axis=1)
++    lon = (degrees(arctan2(r[:, 1], r[:, 0])) - angulo_rotacion_grados(cuerpo, a1) + 180) % 360 - 180
++    lat = degrees(arcsin(r[:, 2] / norm(r, axis=1)))
++    return lon, lat
++
++
++def elementos(X, mu):
++    """Excentricidad y radio del periapsis de cada estado (órbita osculadora)."""
++    from numpy import cross, sqrt, sum as suma
++    from numpy.linalg import norm
++
++    r, v = X[:, :3], X[:, 3:6]
++    rn = norm(r, axis=1)
++    h = cross(r, v)
++    e_vec = cross(v, h) / mu - r / rn[:, None]
++    e = norm(e_vec, axis=1)
++    a = 1.0 / (2.0 / rn - suma(v * v, axis=1) / mu)
++    return e, a * (1.0 - e)
++
++
++def kepler(x0, t, mu):
++    """Solución exacta de dos cuerpos (órbita elíptica) con las funciones f y g."""
++    from numpy import arctan2, array, cos, dot, sin, sqrt, zeros
++    from numpy.linalg import norm
++
++    r0, v0 = array(x0[:3]), array(x0[3:])
++    r = norm(r0)
++    a = 1.0 / (2.0 / r - dot(v0, v0) / mu)
++    if a <= 0:
++        raise GmatError("INVALID_ARGUMENT", "La comparación analítica solo admite órbitas elípticas")
++    n = sqrt(mu / a**3)
++    e_cosE0 = 1 - r / a
++    e_sinE0 = dot(r0, v0) / sqrt(mu * a)
++    E0 = arctan2(e_sinE0, e_cosE0)
++    e = sqrt(e_cosE0**2 + e_sinE0**2)
++    M0 = E0 - e_sinE0
++    salida = zeros((len(t), 3))
++    for k, tk in enumerate(t):
++        M = M0 + n * tk
++        E = M
++        for _ in range(50):  # Newton
++            dE = (E - e * sin(E) - M) / (1 - e * cos(E))
++            E -= dE
++            if abs(dE) < 1e-15:
++                break
++        dE = E - E0
++        f = 1 - a / r * (1 - cos(dE))
++        g = tk - (dE - sin(dE)) / n
++        salida[k] = f * r0 + g * v0
++    return salida
++
++
++def dibujar(resultado: dict, kind: str, texturas: Path, estacion, mu: float | None) -> dict:
++    import matplotlib
++
++    matplotlib.use("Agg")
++    from matplotlib import patheffects
++    from matplotlib import pyplot as plt
++    from numpy import abs as np_abs, arange, diff, flatnonzero, maximum, ptp, split
++    from numpy.linalg import norm
++
++    cuerpo = resultado.get("central_body", "Earth")
++    datos = CUERPOS.get(cuerpo, {"mu": None, "radio": None, "nombre": cuerpo, "textura": None})
++    mu = mu or datos["mu"]
++    integrador = resultado.get("integrator", "?")
++    carpeta = Path(resultado["_carpeta"])
++    fig = plt.figure(figsize=(9, 6), layout="constrained")
++    extra = {}
++    try:
++        if kind == "orbit_3d":
++            t, _, X, origen = leer_efemeride(resultado)
++            ax = fig.add_subplot(projection="3d")
++            ax.plot(X[:, 0], X[:, 1], X[:, 2], color="tab:red", linewidth=0.8, label=integrador)
++            ax.scatter([0], [0], [0], s=30, label=datos["nombre"])
++            rangos = ptp(X[:, :3], axis=0)
++            ax.set_box_aspect(maximum(rangos, rangos.max() * 0.05))
++            ax.set_xlabel("X [km]"); ax.set_ylabel("Y [km]"); ax.set_zlabel("Z [km]")
++            ax.set_title(f"Órbita propagada con {integrador} — {cuerpo} MJ2000Eq")
++            ax.legend(fontsize=8)
++        elif kind == "ground_track":
++            t, a1, X, origen = leer_efemeride(resultado)
++            ax = fig.add_subplot()
++            textura = texturas / datos["textura"] if datos["textura"] else None
++            if textura is not None and textura.is_file():
++                ax.imshow(plt.imread(textura), extent=(-180, 180, -90, 90),
++                          origin="upper", aspect="auto", alpha=0.7)
++            lon, lat = a_ejes_del_cuerpo(cuerpo, X, a1)
++            cortes = flatnonzero(np_abs(diff(lon)) > 180) + 1
++            muchas = len(lon) > 3000          # muchas vueltas: línea fina y sin borde
++            for trozo in split(arange(len(lon)), cortes):
++                ax.plot(lon[trozo], lat[trozo], color="#ff6b4c",
++                        linewidth=0.5 if muchas else 1.2,
++                        path_effects=None if muchas else
++                        [patheffects.Stroke(linewidth=2.5, foreground="#132c44"),
++                         patheffects.Normal()])
++            if estacion is not None:
++                lat_e, lon_e, nombre = estacion
++                lon_e = (lon_e + 180) % 360 - 180
++                ax.plot([lon_e], [lat_e], marker="^", markersize=10, color="white",
++                        markeredgecolor="black", linestyle="none", label=nombre)
++                ax.legend(loc="lower left", fontsize=8)
++            ax.set(xlabel="Longitud [deg E]", ylabel="Latitud [deg]",
++                   xlim=(-180, 180), ylim=(-90, 90), title=f"Traza sobre {datos['nombre']} ({integrador})")
++        elif kind == "elements":
++            if mu is None:
++                raise GmatError("INVALID_ARGUMENT", f"Falta mu para {cuerpo}")
++            t, X, origen = leer_historia(resultado)
++            e, rp = elementos(X, mu)
++            dias = t / 86400.0
++            ax = fig.add_subplot(2, 1, 1)
++            ax.plot(dias, e, color="tab:blue")
++            ax.set(ylabel="Excentricidad", title=f"Evolución de la órbita ({integrador})")
++            ax.grid(alpha=0.3)
++            ax = fig.add_subplot(2, 1, 2, sharex=ax)
++            if datos["radio"] is not None:
++                ax.plot(dias, rp - datos["radio"], color="tab:red")
++                ax.axhline(0.0, color="black", linewidth=0.8)
++                ax.set(ylabel="Altitud del periapsis [km]")
++            else:
++                ax.plot(dias, rp, color="tab:red")
++                ax.set(ylabel="Radio del periapsis [km]")
++            ax.set(xlabel="Tiempo [días]")
++            parada = resultado.get("stop") or {}
++            if parada.get("stopped"):
++                ax.axvline(parada["lifetime_days"], color="tab:red", linestyle="--")
++                ax.text(parada["lifetime_days"], ax.get_ylim()[1], " choque",
++                        color="tab:red", va="top", fontsize=9)
++            extra = {"e_initial": float(e[0]), "e_max": float(e.max()),
++                     "lifetime_days": parada.get("lifetime_days")}
++        elif kind == "error_kepler":
++            if mu is None:
++                raise GmatError("INVALID_ARGUMENT", f"Falta mu para {cuerpo}")
++            t, _, X, origen = leer_efemeride(resultado)
++            ax = fig.add_subplot()
++            exacta = kepler(X[0], t, mu)
++            err_mm = norm(X[:, :3] - exacta, axis=1) * 1e6
++            ax.semilogy(t / 3600.0, maximum(err_mm, 1e-6), color="tab:red")
++            ax.set(xlabel="Tiempo [h]", ylabel="|r_GBS − r_exacta| [mm]",
++                   title=f"Error frente a la solución analítica (μ = {mu} km³/s²)")
++            ax.text(0.01, 0.97, f"Error final: {err_mm[-1]:.3g} mm · máximo: {err_mm.max():.3g} mm",
++                    transform=ax.transAxes, va="top", fontsize=9)
++            extra = {"final_error_mm": float(err_mm[-1]), "max_error_mm": float(err_mm.max())}
++        else:
++            raise GmatError("INVALID_ARGUMENT",
++                            "kind debe ser orbit_3d, ground_track, elements o error_kepler")
++        for eje in fig.axes:
++            eje.grid(alpha=0.3)
++        fig.supxlabel(f"{origen.name} · {len(t)} puntos", fontsize=8)
++        salida = carpeta / "plots"
++        salida.mkdir(parents=True, exist_ok=True)
++        base = salida / f"{integrador}_{kind}"
++        png, svg, preview = (base.with_suffix(".png"), base.with_suffix(".svg"),
++                             base.with_name(base.name + "_preview.png"))
++        fig.savefig(png, dpi=130)
++        fig.savefig(svg)
++        fig.savefig(preview, dpi=85)
++        return {"output_dir": str(carpeta), "png": str(png), "svg": str(svg),
++                "preview": str(preview), "points": int(len(t)), **extra}
++    finally:
++        plt.close(fig)
+diff --git a/src/gmat_mcp/server.py b/src/gmat_mcp/server.py
+index dcd1003..ef481e2 100644
+--- a/src/gmat_mcp/server.py
++++ b/src/gmat_mcp/server.py
+@@ -3,7 +3,9 @@ from __future__ import annotations
+ import base64
+ import inspect
+ import json
++import re
+ import secrets
++import uuid
+ from contextlib import asynccontextmanager
+ from functools import wraps
+ from pathlib import Path
+@@ -120,43 +122,43 @@ def create_server(manager: Manager) -> MCPServer:
+         return SessionInfo.model_validate(await manager.create_session(profile_id))
+ 
+     @tool
+-    async def get_session(session_id: str) -> SessionInfo:
++    async def get_session(gmat_session: str) -> SessionInfo:
+         """Inspect engine identity, model revision and active run; works while running."""
+-        return SessionInfo.model_validate(await manager.inspect_session(session_id))
++        return SessionInfo.model_validate(await manager.inspect_session(gmat_session))
+ 
+     @tool
+-    async def reset_session(session_id: str) -> SessionInfo:
++    async def reset_session(gmat_session: str) -> SessionInfo:
+         """Replace a session's worker with a clean engine, discarding unsaved edits."""
+-        return SessionInfo.model_validate(await manager.reset_session(session_id))
++        return SessionInfo.model_validate(await manager.reset_session(gmat_session))
+ 
+     @tool
+-    async def close_session(session_id: str) -> dict[str, Any]:
++    async def close_session(gmat_session: str) -> dict[str, Any]:
+         """Terminate a session and any active run; retain saved run artifacts."""
+-        return await manager.close_session(session_id)
++        return await manager.close_session(gmat_session)
+ 
+     @tool
+-    async def list_classes(session_id: str, type: str = "UnknownObject") -> dict[str, Any]:
++    async def list_classes(gmat_session: str, type: str = "UnknownObject") -> dict[str, Any]:
+         """Discover GMAT classes actually available from this engine and its plugins."""
+-        return await manager.call(session_id, "list_classes", type=type)
++        return await manager.call(gmat_session, "list_classes", type=type)
+ 
+     @tool
+-    async def get_help(session_id: str, topic: str = "") -> dict[str, Any]:
++    async def get_help(gmat_session: str, topic: str = "") -> dict[str, Any]:
+         """Read the installed engine's help for a class, object or API topic."""
+-        return await manager.call(session_id, "get_help", topic=topic)
++        return await manager.call(gmat_session, "get_help", topic=topic)
+ 
+     @tool
+-    async def list_objects(session_id: str, type: str = "") -> dict[str, Any]:
++    async def list_objects(gmat_session: str, type: str = "") -> dict[str, Any]:
+         """List configured mission objects, optionally filtered by GMAT base type."""
+-        return await manager.call(session_id, "list_objects", type=type)
++        return await manager.call(gmat_session, "list_objects", type=type)
+ 
+     @tool
+     async def create_object(
+-        session_id: str, type: str, name: str, constructor_args: list[str] | None = None
++        gmat_session: str, type: str, name: str, constructor_args: list[str] | None = None
+     ) -> ObjectInfo:
+         """Construct a named GMAT object. Up to four extra native constructor arguments."""
+         return ObjectInfo.model_validate(
+             await manager.call(
+-                session_id,
++                gmat_session,
+                 "create_object",
+                 mutates=True,
+                 type=type,
+@@ -167,47 +169,47 @@ def create_server(manager: Manager) -> MCPServer:
+ 
+     @tool
+     async def get_object(
+-        session_id: str,
++        gmat_session: str,
+         name: str,
+         fields: list[str] | None = None,
+         view: Literal["configured", "runtime"] = "configured",
+     ) -> ObjectInfo:
+         """Read object fields, types, units and frame/epoch context. Runtime reads require a run."""
+         return ObjectInfo.model_validate(
+-            await manager.call(session_id, "get_object", name=name, fields=fields, view=view)
++            await manager.call(gmat_session, "get_object", name=name, fields=fields, view=view)
+         )
+ 
+     @tool
+     async def set_field(
+-        session_id: str,
++        gmat_session: str,
+         name: str,
+         field: str,
+         value: str | bool | int | float | list[str] | list[float],
+     ) -> dict[str, Any]:
+         """Set one configured object field. Edits invalidate runtime state; values use GMAT units."""
+         return await manager.call(
+-            session_id, "set_field", mutates=True, name=name, field=field, value=value
++            gmat_session, "set_field", mutates=True, name=name, field=field, value=value
+         )
+ 
+     @tool
+-    async def list_commands(session_id: str) -> dict[str, Any]:
++    async def list_commands(gmat_session: str) -> dict[str, Any]:
+         """Inspect the nested mission command sequence. IDs are scoped to the worker generation."""
+-        return await manager.call(session_id, "list_commands")
++        return await manager.call(gmat_session, "list_commands")
+ 
+     @tool
+-    async def append_command(session_id: str, type: str, description: str = "") -> dict[str, Any]:
++    async def append_command(gmat_session: str, type: str, description: str = "") -> dict[str, Any]:
+         """Append a GMAT command, e.g. Propagate with description 'Prop(Sat) {Sat.ElapsedSecs = 60}'.
+ 
+         Branch commands must be closed with their matching End command. Use script import
+         for deleting, reordering or replacing arbitrary command sequences.
+         """
+         return await manager.call(
+-            session_id, "append_command", mutates=True, type=type, description=description
++            gmat_session, "append_command", mutates=True, type=type, description=description
+         )
+ 
+     @tool
+     async def load_script(
+-        session_id: str,
++        gmat_session: str,
+         text: str | None = None,
+         path: str | None = None,
+         project_dir: str | None = None,
+@@ -219,7 +221,7 @@ def create_server(manager: Manager) -> MCPServer:
+         Explicit project_dir controls relative input lookup. This does not execute the mission.
+         """
+         return await manager.load_script(
+-            session_id,
++            gmat_session,
+             text=text,
+             path=path,
+             project_dir=project_dir,
+@@ -228,24 +230,176 @@ def create_server(manager: Manager) -> MCPServer:
+ 
+     @tool
+     async def export_script(
+-        session_id: str, path: str | None = None, overwrite: bool = False
++        gmat_session: str, path: str | None = None, overwrite: bool = False
+     ) -> dict[str, Any]:
+         """Export the current configured model as GMAT script, optionally saving to an explicit path."""
+-        return await manager.export_script(session_id, path, overwrite)
++        return await manager.export_script(gmat_session, path, overwrite)
+ 
+     @tool
+-    async def validate_mission(session_id: str) -> dict[str, Any]:
++    async def validate_mission(gmat_session: str) -> dict[str, Any]:
+         """Initialize configured objects without running. Does not certify execution or convergence."""
+-        return await manager.call(session_id, "validate")
++        return await manager.call(gmat_session, "validate")
+ 
+     @tool
+-    async def run_mission(session_id: str, timeout: float | None = None) -> RunInfo:
++    async def run_mission(gmat_session: str, timeout: float | None = None) -> RunInfo:
+         """Start an asynchronous run and return its run_id. Poll get_run for results.
+ 
+         A run owns the session until it finishes. Cancellation/timeout require reset or reload.
+         Native success does not imply solver convergence; inspect summaries and reports.
+         """
+-        return RunInfo.model_validate(await manager.run_mission(session_id, timeout))
++        return RunInfo.model_validate(await manager.run_mission(gmat_session, timeout))
++
++    def _carpeta_integradores() -> Path:
++        carpeta = manager.config.server.integrators_dir
++        if carpeta is None:
++            raise GmatError(
++                "NOT_CONFIGURED",
++                "Set integrators_dir under [server] in the TOML configuration",
++            )
++        if not carpeta.is_dir():
++            raise GmatError("CONFIG_ERROR", f"integrators_dir does not exist: {carpeta}")
++        return carpeta
++
++    @tool
++    def list_integrators() -> dict[str, Any]:
++        """List the group's own integrators (Python modules in integrators_dir).
++
++        Each module defines integrate(f, t0, y0, tf, rtol, atol, ...) -> T, Y, stats.
++        Pass a module name (without .py) as propagate_custom's integrator. For each one
++        the reply says which optional arguments integrate() accepts (parada for
++        stop_radius_km, t_out, secuencia...).
++        """
++        carpeta = _carpeta_integradores()
++        integradores = []
++        for p in sorted(carpeta.glob("*.py")):
++            if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", p.stem):
++                continue
++            texto = p.read_text(encoding="utf-8", errors="ignore")
++            firma = re.search(r"^def integrate\(([^)]*)\)", texto, re.M)
++            if firma is None and not re.search(r"^integrate\s*=", texto, re.M):
++                continue
++            version = re.search(r'^VERSION\s*=\s*"([^"]*)"', texto, re.M)
++            argumentos = []
++            if firma:
++                for trozo in firma.group(1).replace("\n", " ").split(","):
++                    nombre = trozo.split("=")[0].strip()
++                    if nombre and nombre not in ("f", "t0", "y0", "tf", "rtol", "atol"):
++                        argumentos.append(nombre)
++            integradores.append({
++                "name": p.stem,
++                "version": version.group(1) if version else None,
++                "optional_arguments": argumentos,
++            })
++        return {"integrators_dir": str(carpeta), "integrators": integradores}
++
++    @tool
++    async def propagate_custom(
++        gmat_session: str,
++        duration_s: float,
++        spacecraft: str = "Sat",
++        force_model: str = "FM",
++        integrator: str = "gbs",
++        rtol: float = 1e-10,
++        atol: float = 1e-10,
++        ephemeris_step_s: float = 60.0,
++        stop_radius_km: float | None = None,
++        history_step_s: float = 0.0,
++        options: dict[str, float | int | bool | str] | None = None,
++    ) -> dict[str, Any]:
++        """Propagate a spacecraft with a USER integrator, using GMAT only as the physics f(t, y).
++
++        The integrator is the Python module `integrator` (default 'gbs') in the folder set as
++        [server].integrators_dir (see list_integrators); it must define
++        integrate(f, t0, y0, tf, rtol, atol) -> (T, Y, stats) and is reloaded on every call.
++        options are extra keyword arguments for it, e.g. {"n_max_seq": 8, "secuencia":
++        "bulirsch"}. The force model is `force_model` (a ForceModel of the loaded mission)
++        applied to `spacecraft`; t is seconds from the spacecraft epoch. If the force-model
++        CentralBody is not Earth, the spacecraft's CoordinateSystem must have Origin =
++        CentralBody and Axes = MJ2000Eq (e.g. LunaMJ2000Eq). The whole integration loop runs
++        inside the engine worker; only a summary crosses MCP: final state, f evaluations,
++        steps, and time inside GMAT versus inside the integrator.
++        If ephemeris_step_s > 0 an STK .e ephemeris and a CSV (that step) are also written,
++        up to the crash if there is one; use 0 when measuring times. A GMAT script reads the
++        .e with `P.Type = STK;` and `Sat.EphemerisName = '<path>'`; plot_gbs reads the CSV.
++        If stop_radius_km is given, the integration stops when the distance to the central body
++        falls to that radius (a crash: use the body radius, e.g. 1738.2 km for Luna); the
++        integrator must accept parada= and dparada=. The result then has stop.lifetime_days.
++        If history_step_s > 0, history.csv keeps the accepted states, at most one per that
++        step, at no extra integration cost. Calls may run up to [server].run_timeout seconds.
++        Load the mission with load_script first; reload it before run_mission afterwards.
++        """
++        folder = _carpeta_integradores()
++        if not (duration_s > 0 and rtol > 0 and atol > 0 and ephemeris_step_s >= 0
++                and history_step_s >= 0 and (stop_radius_km is None or stop_radius_km > 0)):
++            raise ValueError("duration_s, rtol, atol and stop_radius_km must be > 0; "
++                             "ephemeris_step_s and history_step_s >= 0")
++        output = manager.session(gmat_session).directory / "custom" / uuid.uuid4().hex
++        output.mkdir(parents=True)
++        return await manager.call(
++            gmat_session,
++            "propagate_custom",
++            integrators_dir=str(folder),
++            integrator=integrator,
++            spacecraft=spacecraft,
++            force_model=force_model,
++            duration=duration_s,
++            rtol=rtol,
++            atol=atol,
++            ephemeris_step=ephemeris_step_s,
++            output_dir=str(output),
++            stop_radius=stop_radius_km,
++            history_step=history_step_s,
++            options=options or {},
++            # Una propagación larga no es una operación corta: límite de run_timeout,
++            # no el operation_timeout (60 s por defecto), que marcaría la sesión como perdida.
++            timeout=manager.config.server.run_timeout,
++        )
++
++    @tool
++    async def plot_gbs(
++        gmat_session: str,
++        kind: Literal["orbit_3d", "ground_track", "elements", "error_kepler"] = "orbit_3d",
++        output_dir: str | None = None,
++        station_lat: float | None = None,
++        station_lon: float | None = None,
++        station_name: str = "Station",
++        mu: float | None = None,
++    ) -> CallToolResult:
++        """Plot a propagate_custom result (PNG/SVG files and an inline image).
++
++        By default uses the session's most recent propagate_custom result; output_dir selects
++        another one (its output_dir). Needs the ephemeris CSV (ephemeris_step_s > 0), or
++        history.csv for kind=elements. kind: orbit_3d (MJ2000Eq around the central body),
++        ground_track (approximate body-fixed track: GMST for Earth, IAU rotation for Luna;
++        station_lat/station_lon in degrees mark a ground station), elements (eccentricity
++        and periapsis altitude against time: how a lunar orbit decays) or error_kepler
++        (position error against the exact two-body solution from the first state; only
++        meaningful for point-mass dynamics). mu defaults to the central body's value.
++        """
++        from .gbs_plots import buscar_resultado, dibujar
++
++        session = manager.session(gmat_session)
++        carpeta_custom = session.directory / "custom"
++        resultado = buscar_resultado(carpeta_custom, output_dir)
++        texturas = session.profile.data_dir / "graphics" / "texture"
++        estacion = (
++            (station_lat, station_lon, station_name)
++            if station_lat is not None and station_lon is not None
++            else None
++        )
++        data = await anyio.to_thread.run_sync(
++            dibujar, resultado, kind, texturas, estacion, mu
++        )
++        preview = Path(data.pop("preview")).read_bytes()
++        return CallToolResult(
++            content=[
++                TextContent(type="text", text=json.dumps(data)),
++                ImageContent(
++                    type="image", mime_type="image/png", data=base64.b64encode(preview).decode()
++                ),
++            ],
++            structured_content=data,
++        )
+ 
+     @tool
+     def get_run(run_id: str) -> RunInfo:
+@@ -258,12 +412,12 @@ def create_server(manager: Manager) -> MCPServer:
+         return RunInfo.model_validate(await manager.cancel_run(run_id))
+ 
+     @tool
+-    async def get_logs(session_id: str, offset: int = 0, limit: int = 16384) -> dict[str, Any]:
++    async def get_logs(gmat_session: str, offset: int = 0, limit: int = 16384) -> dict[str, Any]:
+         """Read native stdout/stderr by byte offset, including while a mission is running (max 64 KiB)."""
+-        session = manager.session(session_id)
++        session = manager.session(gmat_session)
+         if session.backend == "desktop":
+             return await session.worker.rpc("logs", offset=offset, limit=limit)
+-        return manager.get_logs(session_id, offset, limit)
++        return manager.get_logs(gmat_session, offset, limit)
+ 
+     @tool
+     def list_artifacts(run_id: str) -> dict[str, Any]:
+@@ -279,14 +433,14 @@ def create_server(manager: Manager) -> MCPServer:
+ 
+     @tool
+     async def configure_results(
+-        session_id: str, spec: ResultsSpec, expected_version: str | None = None
++        gmat_session: str, spec: ResultsSpec, expected_version: str | None = None
+     ) -> dict[str, Any]:
+         """Stage native ReportFile sampling. spec.datasets: id, spacecraft, frame, body,
+         cartesian=true, keplerian=true, groundtrack=false, parameters=[].
+         Frame is required for Cartesian/elements; body for elements/ground tracks.
+         Sampling follows native published epochs; no fixed cadence or interpolation.
+         """
+-        return await manager.configure_results(session_id, spec.model_dump(), expected_version)
++        return await manager.configure_results(gmat_session, spec.model_dump(), expected_version)
+ 
+     @tool
+     def list_datasets(run_id: str) -> dict[str, Any]:
+@@ -341,7 +495,7 @@ def create_server(manager: Manager) -> MCPServer:
+ 
+     @tool
+     async def edit_mission(
+-        session_id: str,
++        gmat_session: str,
+         expected_version: str,
+         changes: list[EditChange],
+         dry_run: bool = False,
+@@ -352,7 +506,7 @@ def create_server(manager: Manager) -> MCPServer:
+         Command edits use command_id/text/position(before|after)/target_id.
+         """
+         return await manager.edit_mission(
+-            session_id,
++            gmat_session,
+             expected_version,
+             [c.model_dump(exclude_none=True) for c in changes],
+             dry_run,
+@@ -360,14 +514,14 @@ def create_server(manager: Manager) -> MCPServer:
+         )
+ 
+     @tool
+-    async def undo_edit(session_id: str, expected_version: str) -> dict[str, Any]:
++    async def undo_edit(gmat_session: str, expected_version: str) -> dict[str, Any]:
+         """Restore the previous committed edit in a fresh engine."""
+-        return await manager.restore_edit(session_id, expected_version)
++        return await manager.restore_edit(gmat_session, expected_version)
+ 
+     @tool
+-    async def redo_edit(session_id: str, expected_version: str) -> dict[str, Any]:
++    async def redo_edit(gmat_session: str, expected_version: str) -> dict[str, Any]:
+         """Restore the next undone edit; creates a new model version."""
+-        return await manager.restore_edit(session_id, expected_version, redo=True)
++        return await manager.restore_edit(gmat_session, expected_version, redo=True)
+ 
+     @tool
+     def get_solver_results(run_id: str) -> dict[str, Any]:
+@@ -376,10 +530,10 @@ def create_server(manager: Manager) -> MCPServer:
+ 
+     @tool
+     async def save_project(
+-        session_id: str, name: str, inputs: list[str] | None = None
++        gmat_session: str, name: str, inputs: list[str] | None = None
+     ) -> dict[str, Any]:
+         """Save mission and explicitly listed relative input files; installed data remain external."""
+-        return await manager.save_project(session_id, name, inputs)
++        return await manager.save_project(gmat_session, name, inputs)
+ 
+     @tool
+     def list_projects() -> dict[str, Any]:
+@@ -397,7 +551,7 @@ def create_server(manager: Manager) -> MCPServer:
+         return manager.list_runs(offset, limit)
+ 
+     @tool
+-    async def start_study(session_id: str, spec: StudySpec) -> dict[str, Any]:
++    async def start_study(gmat_session: str, spec: StudySpec) -> dict[str, Any]:
+         """Freeze a baseline and start cases/grid/optimize. Parameter keys are Object.Field.
+         spec: mode, profiles, cases:[{field:value}], grid:{field:[values]},
+         variables:[{field,lower,upper,integer}], metrics:[{name,source:runtime|dataset,
+@@ -406,7 +560,7 @@ def create_server(manager: Manager) -> MCPServer:
+         objective:{metric,direction:minimize|maximize}, constraints:[{metric,op,value,tolerance}],
+         max_evaluations=100, timeout=3600, seed=0, inputs:[relative paths].
+         """
+-        return await manager.start_study(session_id, spec.model_dump(exclude_none=True))
++        return await manager.start_study(gmat_session, spec.model_dump(exclude_none=True))
+ 
+     @tool
+     def get_study(study_id: str) -> dict[str, Any]:
+@@ -439,16 +593,16 @@ def create_server(manager: Manager) -> MCPServer:
+         return SessionInfo.model_validate(await manager.attach_desktop(desktop_id, profile_id))
+ 
+     @tool
+-    async def detach_desktop(session_id: str) -> dict[str, Any]:
++    async def detach_desktop(gmat_session: str) -> dict[str, Any]:
+         """Detach without closing GMAT-Qt. An MCP-owned active run receives a normal stop request."""
+-        if manager.session(session_id).backend != "desktop":
++        if manager.session(gmat_session).backend != "desktop":
+             raise GmatError("INVALID_ARGUMENT", "Session is not a desktop attachment")
+-        return await manager.close_session(session_id)
++        return await manager.close_session(gmat_session)
+ 
+     @tool
+-    async def build_desktop(session_id: str, expected_version: str) -> SessionInfo:
++    async def build_desktop(gmat_session: str, expected_version: str) -> SessionInfo:
+         """Build the current GUI editor explicitly; reject stale versions and pending panel edits."""
+-        return SessionInfo.model_validate(await manager.build_desktop(session_id, expected_version))
++        return SessionInfo.model_validate(await manager.build_desktop(gmat_session, expected_version))
+ 
+     @tool
+     async def pause_run(run_id: str) -> dict[str, Any]:
+@@ -470,9 +624,9 @@ def create_server(manager: Manager) -> MCPServer:
+     def profiles_resource() -> str:
+         return json.dumps(manager.list_profiles())
+ 
+-    @server.resource("gmat://sessions/{session_id}")
+-    def session_resource(session_id: str) -> str:
+-        return json.dumps(manager.session(session_id).describe())
++    @server.resource("gmat://sessions/{gmat_session}")
++    def session_resource(gmat_session: str) -> str:
++        return json.dumps(manager.session(gmat_session).describe())
+ 
+     @server.resource("gmat://runs/{run_id}")
+     def run_resource(run_id: str) -> str:
+diff --git a/src/gmat_mcp/worker.py b/src/gmat_mcp/worker.py
+index a520137..0648a45 100644
+--- a/src/gmat_mcp/worker.py
++++ b/src/gmat_mcp/worker.py
+@@ -558,6 +558,318 @@ class Engine:
+         }
+ 
+ 
++    # ------------------------------------------------------------------
++    # Integrador propio (GBS) con la física de GMAT
++    # ------------------------------------------------------------------
++    def _lista(self, valores, n=6):
++        """Convierte lo que devuelve la API de GMAT (lista, puntero, Rvector...) en floats."""
++        try:
++            return [float(valores[i]) for i in range(n)]
++        except Exception:
++            pass
++        try:
++            rv = self.g.Rvector6(valores)
++            try:
++                return [float(rv.GetElement(i)) for i in range(n)]
++            except Exception:
++                return [float(v) for v in rv.ToString().split()[:n]]
++        except Exception as exc:
++            raise ValueError(f"No se pudo leer el vector de GMAT: {exc}") from exc
++
++    def _como_clase(self, obj, clase, metodo):
++        """Devuelve obj con la interfaz de 'clase' (ODEModel, Spacecraft...)."""
++        if obj is None:
++            raise ValueError(f"Objeto desconocido (se esperaba un {clase})")
++        if hasattr(obj, metodo):
++            return obj
++        tipo = getattr(self.g, clase, None)
++        if tipo is not None and hasattr(tipo, "SetClass"):
++            convertido = tipo.SetClass(obj)
++            if hasattr(convertido, metodo):
++                return convertido
++        raise ValueError(f"El objeto {obj.GetName()} no se puede usar como {clase}")
++
++    def _funcion_derivadas(self, fm, sat, x0, permitir_nave):
++        """Construye f(t, x) -> dx/dt con GMAT y comprueba que de verdad usa x.
++
++        Según la versión de gmatpy funciona una forma u otra de pasar el estado a
++        GetDerivatives; se prueban por orden y se queda la primera que da una
++        derivada coherente (la derivada de la posición tiene que ser la velocidad).
++        """
++        g = self.g
++        nombres = ("X", "Y", "Z", "VX", "VY", "VZ")
++
++        def con_rvector(t, x):
++            rv = g.Rvector6(*[float(v) for v in x])
++            fm.GetDerivatives(rv.GetDataVector(), float(t), 1)
++            return self._lista(fm.GetDerivativeArray())
++
++        def con_lista(t, x):
++            fm.GetDerivatives([float(v) for v in x], float(t))
++            return self._lista(fm.GetDerivativeArray())
++
++        def con_nave(t, x):                  # solo vale si el cuerpo central es la Tierra
++            for nombre, valor in zip(nombres, x):
++                sat.SetRealParameter(nombre, float(valor))
++            fm.UpdateInitialData()
++            fm.GetDerivatives(sat.GetState().GetState(), float(t), 1)
++            return self._lista(fm.GetDerivativeArray())
++
++        metodos = [("rvector", con_rvector), ("lista", con_lista)]
++        if permitir_nave:
++            metodos.append(("nave", con_nave))
++        prueba = [x0[0] * 1.001, x0[1] * 1.001, x0[2] * 1.001,
++                  x0[3] * 1.01 + 0.01, x0[4] * 1.01 + 0.01, x0[5] * 1.01 + 0.01]
++        errores = []
++        for nombre, metodo in metodos:
++            try:
++                d = metodo(0.0, prueba)
++                if all(abs(d[i] - prueba[i + 3]) < 1e-9 for i in range(3)):
++                    return metodo, nombre
++                errores.append(f"{nombre}: derivada incoherente {d[:3]}")
++            except Exception as exc:
++                errores.append(f"{nombre}: {exc}")
++        raise ValueError("No se pudo evaluar el ForceModel de GMAT: " + " | ".join(errores))
++
++    def propagate_custom(self, integrators_dir, integrator, spacecraft, force_model,
++                         duration, rtol, atol, ephemeris_step, output_dir,
++                         stop_radius=None, history_step=0.0, options=None):
++        """Integra con un módulo del usuario usando el ForceModel de la misión como f(t, y).
++
++        Todo el bucle de integración ocurre aquí, dentro del worker: por MCP solo
++        sale el resumen. El módulo se vuelve a cargar en cada llamada, así que los
++        cambios en los integradores se usan sin reiniciar el servidor.
++        """
++        import importlib.util
++        import inspect
++        import re
++        import time
++
++        # 1. Nuestro integrador: solo un nombre de módulo dentro de la carpeta configurada
++        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", integrator):
++            raise ValueError(f"Invalid integrator module name: {integrator!r}")
++        folder = Path(integrators_dir).resolve()
++        source = (folder / f"{integrator}.py").resolve()
++        if source.parent != folder or not source.is_file():
++            raise ValueError(f"Integrator module not found: {source}")
++        if str(folder) not in sys.path:
++            sys.path.insert(0, str(folder))       # el integrador puede importar eventos.py
++        for nombre in ("eventos",):               # módulos auxiliares: también se recargan
++            sys.modules.pop(nombre, None)
++        spec = importlib.util.spec_from_file_location(f"user_integrator_{integrator}", source)
++        module = importlib.util.module_from_spec(spec)
++        spec.loader.exec_module(module)
++        if not callable(getattr(module, "integrate", None)):
++            raise ValueError(f"{source.name} does not define integrate(f, t0, y0, tf, rtol, atol)")
++        acepta = inspect.signature(module.integrate).parameters
++
++        # 2. La física: el satélite y el ForceModel de la misión cargada
++        sat = self._como_clase(self.g.GetObject(spacecraft), "Spacecraft", "GetState")
++        fm = self._como_clase(self.g.GetObject(force_model), "ODEModel", "GetDerivatives")
++        psm = self.g.PropagationStateManager()
++        psm.SetObject(sat)
++        psm.BuildState()
++        fm.SetPropStateManager(psm)
++        fm.SetState(psm.GetState())
++        self.g.Initialize()
++        fm.BuildModelFromMap()
++        fm.UpdateInitialData()
++        self._custom_refs = (sat, fm, psm)      # que no se liberen mientras se usan
++
++        date_format = sat.GetField("DateFormat")
++        sat.SetField("DateFormat", "UTCGregorian")
++        epoch_utc = sat.GetField("Epoch")
++        sat.SetField("DateFormat", "A1ModJulian")
++        epoch_a1 = float(sat.GetField("Epoch"))
++        sat.SetField("DateFormat", date_format)
++        central_body = fm.GetField("CentralBody")
++
++        # Estado inicial RESPECTO AL CUERPO CENTRAL del ForceModel (ejes MJ2000Eq).
++        # GMAT guarda el estado interno del satélite siempre respecto a la Tierra, pero
++        # GetDerivatives espera el estado respecto al CentralBody. Para la Tierra coinciden.
++        # Para otro cuerpo (la Luna), gmatpy R2026a no deja pedir la posición del cuerpo
++        # (GetMJ2000State), así que se lee el estado del satélite en su CoordinateSystem,
++        # que por eso debe tener Origin = CentralBody y Axes = MJ2000Eq (p. ej. LunaMJ2000Eq).
++        if central_body == "Earth":
++            y0 = self._lista(psm.GetState().GetState())
++        else:
++            def string_field(obj, name):
++                return obj.GetStringParameter(obj.GetParameterID(name))
++
++            cs_name = string_field(sat, "CoordinateSystem")
++            cs = self.g.GetObject(cs_name)
++            if cs is None or string_field(cs, "Origin") != central_body \
++                    or string_field(cs, "Axes") != "MJ2000Eq":
++                raise ValueError(
++                    f"{spacecraft}.CoordinateSystem ({cs_name}) must have Origin = "
++                    f"{central_body} and Axes = MJ2000Eq")
++            y0 = [float(sat.GetRealParameter(sat.GetParameterID(k)))
++                  for k in ("X", "Y", "Z", "VX", "VY", "VZ")]
++
++        f_gmat, derivative_method = self._funcion_derivadas(fm, sat, y0, central_body == "Earth")
++        cuenta = {"nfev": 0, "t_gmat": 0.0}
++
++        def f(t, y):
++            cuenta["nfev"] += 1
++            start = time.perf_counter()
++            result = f_gmat(t, y)
++            cuenta["t_gmat"] += time.perf_counter() - start
++            return result
++
++        def plain(value):
++            if isinstance(value, bool) or value is None or isinstance(value, str):
++                return value
++            try:
++                as_float = float(value)
++            except (TypeError, ValueError):
++                return str(value)
++            return int(as_float) if as_float.is_integer() and abs(as_float) < 2**53 else as_float
++
++        # 3. Opciones del integrador (n_max_seq, secuencia...) y condición de parada.
++        #    Choque cuando |r| <= stop_radius (km). dparada es la derivada de |r|
++        #    (velocidad radial); con ella se detecta también un roce que entra y sale
++        #    del suelo dentro de un mismo paso.
++        opciones = dict(options or {})
++        desconocidas = sorted(k for k in opciones if k not in acepta)
++        if desconocidas:
++            raise ValueError(f"{source.name}: integrate() does not accept {desconocidas}")
++        if stop_radius is not None:
++            if "parada" not in acepta:
++                raise ValueError(f"{source.name}: integrate() does not accept parada=; "
++                                 "update the integrator to use stop_radius_km")
++            stop_radius = float(stop_radius)
++            if math.sqrt(sum(v * v for v in y0[:3])) <= stop_radius:
++                raise ValueError("The initial position is already inside stop_radius_km")
++
++            def parada(t, y):
++                return math.sqrt(y[0] ** 2 + y[1] ** 2 + y[2] ** 2) - stop_radius
++
++            def dparada(t, y):
++                r = math.sqrt(y[0] ** 2 + y[1] ** 2 + y[2] ** 2)
++                return (y[0] * y[3] + y[1] * y[4] + y[2] * y[5]) / r
++
++            opciones.update(parada=parada, dparada=dparada)
++
++        # 4. Integración libre: la que se usa para medir precisión y coste
++        start = time.perf_counter()
++        T, Y, stats = module.integrate(f, 0.0, y0, float(duration), float(rtol), float(atol),
++                                       **opciones)
++        total = time.perf_counter() - start
++        t_end = float(T[-1])
++        y_final = self._lista(Y[-1])
++        result = {
++            "integrator": integrator,
++            "integrator_file": str(source),
++            "spacecraft": spacecraft,
++            "force_model": force_model,
++            "central_body": central_body,
++            "epoch_utc": epoch_utc,
++            "epoch_a1mjd": epoch_a1,
++            "frame": f"MJ2000Eq centred on {central_body} (km, km/s)",
++            "duration_s": float(duration),
++            "rtol": float(rtol),
++            "atol": float(atol),
++            "options": {k: plain(v) for k, v in (options or {}).items()},
++            "initial_state": y0,
++            "final_state": y_final,
++            "final_time_s": t_end,
++            "steps": len(T) - 1,
++            "stats": {key: plain(value) for key, value in dict(stats).items()},
++            "timing": {
++                "nfev": cuenta["nfev"],          # contadas por el MCP, no por el integrador
++                "total_s": total,
++                "inside_gmat_s": cuenta["t_gmat"],
++                "integrator_s": total - cuenta["t_gmat"],
++                "fraction_inside_gmat": cuenta["t_gmat"] / total if total > 0 else None,
++            },
++            "derivative_method": derivative_method,
++        }
++        if stop_radius is not None:
++            stopped = bool(dict(stats).get("parada", False))
++            result["stop"] = {
++                "radius_km": stop_radius,
++                "stopped": stopped,          # True: chocó antes de duration_s
++                "lifetime_s": t_end,         # si no chocó, es el horizonte (duration_s)
++                "lifetime_days": t_end / 86400.0,
++            }
++
++        # 5. Historia de la órbita (sin coste extra): estados de los pasos aceptados,
++        #    como mucho uno cada history_step segundos (e y altitud del periapsis en la web).
++        if history_step and history_step > 0:
++            rows, last = [], -math.inf
++            for i, t_i in enumerate(T):
++                if float(t_i) - last >= float(history_step) or i == len(T) - 1:
++                    rows.append([float(t_i)] + self._lista(Y[i]))
++                    last = float(t_i)
++            path = Path(output_dir) / "history.csv"
++            lines = ["t_s,x_km,y_km,z_km,vx_kms,vy_kms,vz_kms"]
++            lines += [",".join(f"{v:.15g}" for v in row) for row in rows]
++            path.write_text("\n".join(lines) + "\n", encoding="ascii")
++            result["history"] = {"path": str(path), "points": len(rows),
++                                 "step_s": float(history_step)}
++
++        # 6. Efemérides a paso fijo para GMAT (STK .e) y para plot_gbs (CSV), hasta
++        #    el choque si lo hubo. Si el integrador acepta t_out se hace en UNA sola
++        #    integración que para en esos instantes; si no, se reinicia en cada tramo.
++        #    Su coste va aparte: no se mezcla con el de la integración libre.
++        if ephemeris_step and ephemeris_step > 0:
++            paso = float(ephemeris_step)
++            n_out = int(math.ceil(t_end / paso - 1e-9))
++            salidas = [min(i * paso, t_end) for i in range(1, n_out + 1)]
++            otras = {k: v for k, v in opciones.items() if k not in ("parada", "dparada")}
++            cuenta.update(nfev=0, t_gmat=0.0)
++            start = time.perf_counter()
++            if "t_out" in acepta:
++                Ts, Ys, _ = module.integrate(f, 0.0, y0, t_end, float(rtol), float(atol),
++                                             t_out=salidas, **otras)
++                times = [0.0] + [float(v) for v in Ts[-len(salidas):]]
++                states = [y0] + [self._lista(v) for v in Ys[-len(salidas):]]
++            else:
++                times, states = [0.0], [y0]
++                for t_next in salidas:
++                    extra = {"H0": t_next - times[-1]} if "H0" in acepta else {}
++                    _, Ys, _ = module.integrate(f, times[-1], states[-1], t_next, float(rtol),
++                                                float(atol), **extra, **otras)
++                    times.append(t_next)
++                    states.append(self._lista(Ys[-1]))
++            efem_s = time.perf_counter() - start
++            base = Path(output_dir) / f"{spacecraft}_{integrator}"
++            lines = [
++                "stk.v.11.0", "", "BEGIN Ephemeris",
++                f"NumberOfEphemerisPoints {len(times)}",
++                f"ScenarioEpoch {epoch_utc}",
++                "InterpolationMethod Lagrange",
++                "InterpolationSamplesM1 7",
++                f"CentralBody {'Moon' if central_body == 'Luna' else central_body}",
++                "CoordinateSystem J2000", "",
++                "EphemerisTimePosVel", "",
++            ]
++            for t_i, y_i in zip(times, states):   # STK usa metros y m/s
++                lines.append(f"{t_i:.9f} " + " ".join(f"{1000.0 * v:.15e}" for v in y_i))
++            lines += ["", "END Ephemeris", ""]
++            base.with_suffix(".e").write_text("\n".join(lines), encoding="ascii")
++            csv = ["t_s,A1ModJulian,X_km,Y_km,Z_km,VX_kms,VY_kms,VZ_kms"]
++            csv += [f"{t_i:.6f},{epoch_a1 + t_i / 86400.0:.12f}," + ",".join(f"{v:.12f}" for v in y_i)
++                    for t_i, y_i in zip(times, states)]
++            base.with_suffix(".csv").write_text("\n".join(csv) + "\n", encoding="ascii")
++            result["ephemeris"] = {
++                "path": str(base.with_suffix(".e")),
++                "csv": str(base.with_suffix(".csv")),
++                "points": len(times),
++                "step_s": paso,
++                "nfev": cuenta["nfev"],
++                "total_s": efem_s,
++                "method": "t_out" if "t_out" in acepta else "restart per segment",
++                "note": "Cost of the ephemeris is separate from the free integration.",
++            }
++
++        Path(output_dir, "result.json").write_text(
++            json.dumps(finite(result), indent=2), encoding="utf-8"
++        )
++        result["output_dir"] = str(output_dir)
++        return result
++
++
+ def main():
+     if os.environ.get("GMAT_MCP_START_GATE") == "1":
+         if json.loads(sys.stdin.readline() or "{}").get("operation") != "_start":
+@@ -603,6 +915,7 @@ def main():
+             "validate",
+             "execute",
+             "parameter_metadata",
++            "propagate_custom",
+         )
+     }
+     for line in sys.stdin:
+diff --git a/tests/test_desktop_native.py b/tests/test_desktop_native.py
+index c5efa2d..1c152fd 100644
+--- a/tests/test_desktop_native.py
++++ b/tests/test_desktop_native.py
+@@ -85,7 +85,7 @@ async def test_live_desktop_bridge(native_config, tmp_path, transport):
+                 preview = await call(
+                     client,
+                     "edit_mission",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     expected_version=session["model_version"],
+                     changes=changes,
+                     dry_run=True,
+@@ -94,27 +94,27 @@ async def test_live_desktop_bridge(native_config, tmp_path, transport):
+                 changed = await call(
+                     client,
+                     "edit_mission",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     expected_version=session["model_version"],
+                     changes=changes,
+                 )
+                 stale = await client.call_tool(
+                     "edit_mission",
+                     {
+-                        "session_id": sid,
++                        "gmat_session": sid,
+                         "expected_version": session["model_version"],
+                         "changes": changes,
+                     },
+                 )
+                 assert stale.is_error
+                 obj = await call(
+-                    client, "get_object", session_id=sid, name="AmericasGEO", fields=["DryMass"]
++                    client, "get_object", gmat_session=sid, name="AmericasGEO", fields=["DryMass"]
+                 )
+                 assert obj["fields"][0]["value"] == 555
+                 configured = await call(
+                     client,
+                     "configure_results",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     expected_version=changed["model_version"],
+                     spec={
+                         "datasets": [
+@@ -129,11 +129,11 @@ async def test_live_desktop_bridge(native_config, tmp_path, transport):
+                     },
+                 )
+                 assert configured["committed"]
+-                run = await wait_run(client, await call(client, "run_mission", session_id=sid))
++                run = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+                 assert run["status"] == "succeeded", run
+                 datasets = (await call(client, "list_datasets", run_id=run["run_id"]))["datasets"]
+                 assert datasets[0]["complete"] and datasets[0]["rows"] >= 865, datasets
+-                latest = await call(client, "get_session", session_id=sid)
++                latest = await call(client, "get_session", gmat_session=sid)
+                 assert not latest["desktop"]["running"]
+                 assert latest["desktop"]["run"]["run_id"] == run["run_id"]
+                 long_text = (
+@@ -144,20 +144,20 @@ async def test_live_desktop_bridge(native_config, tmp_path, transport):
+                 await call(
+                     client,
+                     "load_script",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     text=long_text,
+                     project_dir=str(ROOT / "missions"),
+                     expected_version=latest["model_version"],
+                 )
+-                running = await call(client, "run_mission", session_id=sid)
++                running = await call(client, "run_mission", gmat_session=sid)
+                 async with asyncio.timeout(10):
+                     while True:
+-                        state = await call(client, "get_session", session_id=sid)
++                        state = await call(client, "get_session", gmat_session=sid)
+                         if state["desktop"]["running"]:
+                             break
+                         await asyncio.sleep(0.02)
+                 busy = await client.call_tool(
+-                    "get_object", {"session_id": sid, "name": "AmericasGEO"}
++                    "get_object", {"gmat_session": sid, "name": "AmericasGEO"}
+                 )
+                 assert busy.is_error
+                 guarded = "run_id_control" in session["engine"]["capabilities"]
+@@ -166,20 +166,20 @@ async def test_live_desktop_bridge(native_config, tmp_path, transport):
+                 assert ("RUN_NOT_ACTIVE" if guarded else "UNSUPPORTED_CAPABILITY") in stale.content[
+                     0
+                 ].text
+-                assert not (await call(client, "get_session", session_id=sid))["desktop"]["paused"]
++                assert not (await call(client, "get_session", gmat_session=sid))["desktop"]["paused"]
+                 if guarded:
+                     await call(client, "pause_run", run_id=running["run_id"])
+-                    paused = await call(client, "get_session", session_id=sid)
++                    paused = await call(client, "get_session", gmat_session=sid)
+                     assert paused["desktop"]["paused"]
+                     stale = await client.call_tool("resume_run", {"run_id": run["run_id"]})
+                     assert stale.is_error and "RUN_NOT_ACTIVE" in stale.content[0].text
+-                    assert (await call(client, "get_session", session_id=sid))["desktop"]["paused"]
++                    assert (await call(client, "get_session", gmat_session=sid))["desktop"]["paused"]
+                     await call(client, "resume_run", run_id=running["run_id"])
+-                logs = await call(client, "get_logs", session_id=sid)
++                logs = await call(client, "get_logs", gmat_session=sid)
+                 assert logs["next_offset"] > 0
+                 cancelled = await call(client, "cancel_run", run_id=running["run_id"])
+                 assert cancelled["status"] == "cancelled"
+-                await call(client, "detach_desktop", session_id=sid)
++                await call(client, "detach_desktop", gmat_session=sid)
+                 assert gui.poll() is None
+         finally:
+             # Harness cleanup of its own disposable application. The MCP adapter
+diff --git a/tests/test_features_native.py b/tests/test_features_native.py
+index 52a8192..c896a3d 100644
+--- a/tests/test_features_native.py
++++ b/tests/test_features_native.py
+@@ -36,12 +36,12 @@ async def test_new_tools_real_engines_and_transports(native_config, tmp_path, tr
+             sid = (await call(client, "create_session", profile_id=profile_id))["session_id"]
+             script = ROOT / "examples/propagation.script"
+             baseline = await direct(profile, script, tmp_path / f"baseline-{profile_id}")
+-            await call(client, "load_script", session_id=sid, path=str(script))
+-            configured = await call(client, "configure_results", session_id=sid, spec=SPEC)
+-            run = await wait_run(client, await call(client, "run_mission", session_id=sid))
++            await call(client, "load_script", gmat_session=sid, path=str(script))
++            configured = await call(client, "configure_results", gmat_session=sid, spec=SPEC)
++            run = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+             assert run["status"] == "succeeded", run
+             state = await call(
+-                client, "get_object", session_id=sid, name="Sat", fields=STATE, view="runtime"
++                client, "get_object", gmat_session=sid, name="Sat", fields=STATE, view="runtime"
+             )
+             assert [f["value"] for f in state["fields"]] == pytest.approx(
+                 baseline["state"], rel=1e-12, abs=1e-9
+@@ -71,11 +71,11 @@ async def test_new_tools_real_engines_and_transports(native_config, tmp_path, tr
+             assert not plotted.is_error, plotted
+             assert any(c.type == "image" for c in plotted.content)
+             assert plotted.structured_content["artifacts"]
+-            session = await call(client, "get_session", session_id=sid)
++            session = await call(client, "get_session", gmat_session=sid)
+             dry = await call(
+                 client,
+                 "edit_mission",
+-                session_id=sid,
++                gmat_session=sid,
+                 expected_version=session["model_version"],
+                 changes=[{"op": "set_field", "name": "Sat", "field": "DryMass", "value": 333}],
+                 dry_run=True,
+@@ -84,33 +84,33 @@ async def test_new_tools_real_engines_and_transports(native_config, tmp_path, tr
+             changed = await call(
+                 client,
+                 "edit_mission",
+-                session_id=sid,
++                gmat_session=sid,
+                 expected_version=session["model_version"],
+                 changes=[{"op": "set_field", "name": "Sat", "field": "DryMass", "value": 333}],
+             )
+             assert changed["model_version"] != session["model_version"]
+             await call(
+-                client, "undo_edit", session_id=sid, expected_version=changed["model_version"]
++                client, "undo_edit", gmat_session=sid, expected_version=changed["model_version"]
+             )
+             assert (await call(client, "list_datasets", run_id=run["run_id"]))["datasets"][0][
+                 "rows"
+             ] == meta["rows"]
+-            project = await call(client, "save_project", session_id=sid, name="native-project")
++            project = await call(client, "save_project", gmat_session=sid, name="native-project")
+             assert project["project_id"]
+-            script_export = await call(client, "export_script", session_id=sid)
+-            await call(client, "load_script", session_id=sid, text=script_export["text"])
+-            round_trip = await wait_run(client, await call(client, "run_mission", session_id=sid))
++            script_export = await call(client, "export_script", gmat_session=sid)
++            await call(client, "load_script", gmat_session=sid, text=script_export["text"])
++            round_trip = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+             assert (await call(client, "list_datasets", run_id=round_trip["run_id"]))["datasets"][
+                 0
+             ]["complete"]
+             await call(
+-                client, "load_script", session_id=sid, path=str(ROOT / "examples/targeting.script")
++                client, "load_script", gmat_session=sid, path=str(ROOT / "examples/targeting.script")
+             )
+-            target = await wait_run(client, await call(client, "run_mission", session_id=sid))
++            target = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+             solvers = (await call(client, "get_solver_results", run_id=target["run_id"]))["solvers"]
+             assert solvers[0]["convergence"] == "converged", solvers
+             assert solvers[0]["iterations"] == 3 and abs(solvers[0]["goals"][0]["residual"]) < 0.01
+-            await call(client, "close_session", session_id=sid)
++            await call(client, "close_session", gmat_session=sid)
+ 
+ 
+ @pytest.mark.parametrize("transport", ["stdio", "http"])
+@@ -130,12 +130,12 @@ async def test_geo_collection_unchanged_and_native_results(native_config, tmp_pa
+             original.write_text(text)
+             baseline = await direct(profile, original, tmp_path / f"geo-direct-{profile_id}")
+             sid = (await call(client, "create_session", profile_id=profile_id))["session_id"]
+-            await call(client, "load_script", session_id=sid, text=text)
+-            await call(client, "configure_results", session_id=sid, spec=SPEC)
+-            run = await wait_run(client, await call(client, "run_mission", session_id=sid))
++            await call(client, "load_script", gmat_session=sid, text=text)
++            await call(client, "configure_results", gmat_session=sid, spec=SPEC)
++            run = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+             assert run["status"] == "succeeded", run
+             state = await call(
+-                client, "get_object", session_id=sid, name="Sat", fields=STATE, view="runtime"
++                client, "get_object", gmat_session=sid, name="Sat", fields=STATE, view="runtime"
+             )
+             assert [f["value"] for f in state["fields"]] == pytest.approx(
+                 baseline["state"], rel=1e-12, abs=1e-9
+@@ -169,7 +169,7 @@ async def test_geo_collection_unchanged_and_native_results(native_config, tmp_pa
+                 )
+                 assert not chart.is_error, chart
+             await call(client, "export_results", run_id=run["run_id"], dataset_id="orbit")
+-            await call(client, "close_session", session_id=sid)
++            await call(client, "close_session", gmat_session=sid)
+ 
+ 
+ async def test_native_solver_negative_and_studies(native_config, tmp_path):
+diff --git a/tests/test_native.py b/tests/test_native.py
+index 8f3b5e8..dc53328 100644
+--- a/tests/test_native.py
++++ b/tests/test_native.py
+@@ -74,15 +74,15 @@ async def test_native_workflows_both_backends(native_config, tmp_path, transport
+                     )
+                 baseline = baseline_results[key]
+                 assert baseline["native_status"] == 1
+-                await call(client, "load_script", session_id=sid, path=str(script))
++                await call(client, "load_script", gmat_session=sid, path=str(script))
+                 configured = await call(
+-                    client, "get_object", session_id=sid, name="Sat", fields=STATE
++                    client, "get_object", gmat_session=sid, name="Sat", fields=STATE
+                 )
+-                await call(client, "validate_mission", session_id=sid)
+-                run = await wait_run(client, await call(client, "run_mission", session_id=sid))
++                await call(client, "validate_mission", gmat_session=sid)
++                run = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+                 assert run["status"] == "succeeded", run
+                 result = await call(
+-                    client, "get_object", session_id=sid, name="Sat", fields=STATE, view="runtime"
++                    client, "get_object", gmat_session=sid, name="Sat", fields=STATE, view="runtime"
+                 )
+                 values = [field["value"] for field in result["fields"]]
+                 assert values == pytest.approx(baseline["state"], rel=1e-12, abs=1e-9)
+@@ -109,7 +109,7 @@ async def test_native_workflows_both_backends(native_config, tmp_path, transport
+                     "provenance.json",
+                     "run.json",
+                 } <= {a["path"] for a in artifacts}
+-            await call(client, "close_session", session_id=sid)
++            await call(client, "close_session", gmat_session=sid)
+     for name, p in config.profiles.items():
+         assert hashlib.sha256(p.startup.read_bytes()).hexdigest() == originals[name]
+ 
+diff --git a/tests/test_protocol.py b/tests/test_protocol.py
+index 531d69c..4bf59d4 100644
+--- a/tests/test_protocol.py
++++ b/tests/test_protocol.py
+@@ -20,19 +20,19 @@ async def test_mcp_lifecycle_resources_and_errors(fake_config, tmp_path, transpo
+         profiles = await call(client, "list_profiles")
+         assert profiles["profiles"][0]["id"] == "fake"
+         sid = (await call(client, "create_session", profile_id="fake"))["session_id"]
+-        await call(client, "create_object", session_id=sid, type="Spacecraft", name="Sat")
+-        await call(client, "set_field", session_id=sid, name="Sat", field="DryMass", value=250.0)
++        await call(client, "create_object", gmat_session=sid, type="Spacecraft", name="Sat")
++        await call(client, "set_field", gmat_session=sid, name="Sat", field="DryMass", value=250.0)
+         await call(
+-            client, "append_command", session_id=sid, type="Propagate", description="Prop(Sat)"
++            client, "append_command", gmat_session=sid, type="Propagate", description="Prop(Sat)"
+         )
+-        commands = await call(client, "list_commands", session_id=sid)
++        commands = await call(client, "list_commands", gmat_session=sid)
+         assert commands["commands"][0]["type"] == "Propagate"
+         assert (
+             "Spacecraft"
+-            in (await call(client, "get_help", session_id=sid, topic="Spacecraft"))["text"]
++            in (await call(client, "get_help", gmat_session=sid, topic="Spacecraft"))["text"]
+         )
+-        await call(client, "validate_mission", session_id=sid)
+-        run = await wait_run(client, await call(client, "run_mission", session_id=sid))
++        await call(client, "validate_mission", gmat_session=sid)
++        run = await wait_run(client, await call(client, "run_mission", gmat_session=sid))
+         assert run["status"] == "succeeded"
+         artifacts = await call(client, "list_artifacts", run_id=run["run_id"])
+         first = artifacts["artifacts"][0]
+@@ -41,10 +41,10 @@ async def test_mcp_lifecycle_resources_and_errors(fake_config, tmp_path, transpo
+         assert json.loads(resource.contents[0].text)["path"] == first["path"]
+         resource = await client.read_resource("gmat://sessions/" + sid)
+         assert json.loads(resource.contents[0].text)["session_id"] == sid
+-        error = await client.call_tool("get_object", {"session_id": sid, "name": "Missing"})
++        error = await client.call_tool("get_object", {"gmat_session": sid, "name": "Missing"})
+         assert error.is_error
+         assert "GMAT_ERROR" in error.content[0].text
+-        await call(client, "close_session", session_id=sid)
++        await call(client, "close_session", gmat_session=sid)
+ 
+ 
+ async def test_http_auth_origin_host(fake_config, tmp_path):
+diff --git a/tests/test_studies_native.py b/tests/test_studies_native.py
+index 7ba2df0..628504b 100644
+--- a/tests/test_studies_native.py
++++ b/tests/test_studies_native.py
+@@ -34,11 +34,11 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+     )
+     async with connected(transport, path, tmp_path) as client:
+         sid = (await call(client, "create_session", profile_id=profiles[0]))["session_id"]
+-        await call(client, "load_script", session_id=sid, text=geo)
++        await call(client, "load_script", gmat_session=sid, text=geo)
+         await call(
+             client,
+             "configure_results",
+-            session_id=sid,
++            gmat_session=sid,
+             spec={
+                 "datasets": [
+                     {
+@@ -51,7 +51,7 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+                 ]
+             },
+         )
+-        version = (await call(client, "get_session", session_id=sid))["model_version"]
++        version = (await call(client, "get_session", gmat_session=sid))["model_version"]
+         metrics = [
+             {
+                 "name": "confinement",
+@@ -68,7 +68,7 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+             await call(
+                 client,
+                 "start_study",
+-                session_id=sid,
++                gmat_session=sid,
+                 spec={
+                     "mode": "grid",
+                     "profiles": profiles,
+@@ -87,7 +87,7 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+                 await call(
+                     client,
+                     "start_study",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     spec={
+                         "mode": "optimize",
+                         "profiles": [profile],
+@@ -106,9 +106,9 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+             )
+             assert optimized["evaluations"] <= 10
+             assert optimized["best"]["objective"] < 4.5, optimized
+-        assert (await call(client, "get_session", session_id=sid))["model_version"] == version
++        assert (await call(client, "get_session", gmat_session=sid))["model_version"] == version
+         await call(
+-            client, "load_script", session_id=sid, path=str(ROOT / "examples/maneuver.script")
++            client, "load_script", gmat_session=sid, path=str(ROOT / "examples/maneuver.script")
+         )
+         for profile in profiles:
+             optimized = await study_done(
+@@ -116,7 +116,7 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+                 await call(
+                     client,
+                     "start_study",
+-                    session_id=sid,
++                    gmat_session=sid,
+                     spec={
+                         "mode": "optimize",
+                         "profiles": [profile],
+@@ -139,4 +139,4 @@ async def test_geo_sweeps_and_constrained_maneuver_search(native_config, tmp_pat
+             ]
+             best = next(c for c in candidates if c["case_id"] == optimized["best"]["case_id"])
+             assert best["feasible"] and best["metrics"]["sma"]["value"] >= 7500
+-        await call(client, "close_session", session_id=sid)
++        await call(client, "close_session", gmat_session=sid)

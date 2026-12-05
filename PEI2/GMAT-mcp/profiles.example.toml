@@ -1,0 +1,17 @@
+# Copia este fichero como profiles.local.toml y pon las rutas de TU ordenador.
+# (profiles.local.toml no se sube a GitHub: está en .gitignore)
+#
+# Lo más fácil es generarlo con:   .venv\Scripts\gmat-mcp.exe init
+# y después añadir la línea integrators_dir.
+
+[server]
+max_sessions = 4
+run_timeout = 1800
+# Carpeta con nuestros integradores (gbs.py...). Ruta relativa a este fichero:
+integrators_dir = '../integradores'
+
+[profiles."nasa-r2026a"]
+variant = "nasa"
+root = 'C:\ruta\a\gmat-win-R2026a'
+startup_file = 'C:\ruta\a\gmat-win-R2026a\bin\gmat_startup_file.txt'
+python_executable = 'C:\ruta\a\Python314\python.exe'

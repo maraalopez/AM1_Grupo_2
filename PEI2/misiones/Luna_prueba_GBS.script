@@ -1,0 +1,57 @@
+%----------------------------------------------------------------------------
+% Prueba del GBS en la Luna con el MCP unificado (solo caracteres ASCII).
+%
+% Con el MCP:
+%   1. load_script con este fichero
+%   2. propagate_custom(duration_s = 86400, integrator = "gbs",
+%                       stop_radius_km = 1738.2, history_step_s = 600)
+%   3. run_mission: la misma orbita con PrinceDormand78 para comparar
+%   4. plot_gbs(kind = "elements") o "ground_track"
+%
+% OJO: el satelite tiene que estar en un sistema con Origin = Luna y
+% Axes = MJ2000Eq (LunaMJ2000Eq). La inclinacion de aqui es respecto al
+% ecuador terrestre de J2000, NO al ecuador lunar. Para el mapa de
+% inclinaciones lunares hay que definir las orbitas en el ecuador lunar de
+% la fecha y convertirlas (lo hace preparar_orbitas.py de Mara).
+%----------------------------------------------------------------------------
+
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+
+Create Spacecraft Sat;
+GMAT Sat.DateFormat = UTCGregorian;
+GMAT Sat.Epoch = '01 Jan 2026 00:00:00.000';
+GMAT Sat.CoordinateSystem = LunaMJ2000Eq;
+GMAT Sat.DisplayStateType = Keplerian;
+GMAT Sat.SMA = 1838.2;
+GMAT Sat.ECC = 0.001;
+GMAT Sat.INC = 30;
+GMAT Sat.RAAN = 0;
+GMAT Sat.AOP = 0;
+GMAT Sat.TA = 0;
+
+Create ForceModel FM;
+GMAT FM.CentralBody = Luna;
+GMAT FM.PrimaryBodies = {Luna};
+GMAT FM.PointMasses = {Earth, Sun};
+GMAT FM.ErrorControl = RSSStep;
+GMAT FM.GravityField.Luna.Degree = 10;
+GMAT FM.GravityField.Luna.Order = 10;
+GMAT FM.GravityField.Luna.PotentialFile = 'LP165P.cof';
+
+Create Propagator Prop;
+GMAT Prop.FM = FM;
+GMAT Prop.Type = PrinceDormand78;
+GMAT Prop.InitialStepSize = 60;
+GMAT Prop.Accuracy = 1e-12;
+GMAT Prop.MinStep = 0.001;
+GMAT Prop.MaxStep = 2700;
+GMAT Prop.MaxStepAttempts = 50;
+
+Create ReportFile Informe;
+GMAT Informe.Filename = 'Luna_prueba_PD78.txt';
+
+BeginMissionSequence;
+Propagate Prop(Sat) {Sat.ElapsedDays = 1};
+Report Informe Sat.UTCGregorian Sat.LunaMJ2000Eq.X Sat.LunaMJ2000Eq.Y Sat.LunaMJ2000Eq.Z Sat.LunaMJ2000Eq.VX Sat.LunaMJ2000Eq.VY Sat.LunaMJ2000Eq.VZ;

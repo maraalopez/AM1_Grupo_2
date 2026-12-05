@@ -1,0 +1,8 @@
+# Entornos e instalaciones locales
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Configuración con las rutas de cada ordenador (copiar profiles.example.toml)
+GMAT-mcp/profiles.local.toml
