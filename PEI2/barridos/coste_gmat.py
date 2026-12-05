@@ -14,7 +14,7 @@ el GBS (--referencia, por defecto la repeticion 1 del GBS); en los que no, hasta
 Asi se compara el coste de recorrer EXACTAMENTE el mismo tramo, sin depender de que el stop de GMAT
 detecte o no un contacto rasante (en i = 11 deg se salta el primero).
 
-Salida igual que barrido.py:  resultados/<nombre>/<abrev>_tol<tol>_1sesion[_repN]/{<caso>.json, resumen.csv}
+Salida igual que barrido.py:  resultados/<nombre>/<abrev>_tol<tol>_1sesion[_repN]/   (despues se pueden mover a una carpeta por persona, p. ej. DANI/){<caso>.json, resumen.csv}
   (abrev: pd78, rk89, pd853, abm)
 
 Uso (desde PEI2/):
@@ -41,7 +41,7 @@ def parametros():
     p.add_argument("--dias", type=float, help="horizonte [dias]")
     p.add_argument("--sin-pasos", action="store_true", help="solo tiempo, no cuenta pasos")
     p.add_argument("--referencia", help="resumen.csv del GBS con las vidas utiles (por defecto "
-                   "resultados/<nombre>/gbs_tol1e-10_1sesion_rep1/resumen.csv)")
+                   "resultados/<nombre>/DANI/gbs_medianarep1/resumen.csv)")
     p.add_argument("--rep", type=int, help="numero de repeticion: se anade _rep<N> al nombre de la carpeta")
     p.add_argument("--config", help="profiles.local.toml")
     return p.parse_args()
@@ -96,7 +96,7 @@ async def main_async(a):
     if a.rep:
         etiqueta += "_rep%d" % a.rep
     ruta_ref = Path(a.referencia) if a.referencia else (
-        L.PEI2 / "resultados" / a.nombre / "gbs_tol1e-10_1sesion_rep1" / "resumen.csv")
+        L.PEI2 / "resultados" / a.nombre / "DANI" / "gbs_medianarep1" / "resumen.csv")
     referencia = leer_referencia(ruta_ref)
     salida = L.PEI2 / "resultados" / a.nombre / etiqueta
     trabajo = salida / "_trabajo"

@@ -1,0 +1,39 @@
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+Create CoordinateSystem LunaEcuador;
+GMAT LunaEcuador.Origin = Luna;
+GMAT LunaEcuador.Axes = Equator;
+
+Create Spacecraft Mia2026;
+GMAT Mia2026.DateFormat = UTCGregorian;
+GMAT Mia2026.Epoch = '01 Jan 2026 00:00:00.000';
+GMAT Mia2026.CoordinateSystem = LunaMJ2000Eq;
+GMAT Mia2026.DisplayStateType = Keplerian;
+GMAT Mia2026.SMA = 1838.2;
+GMAT Mia2026.ECC = 0.001;
+GMAT Mia2026.INC = 11;
+GMAT Mia2026.RAAN = 0;
+GMAT Mia2026.AOP = 0;
+GMAT Mia2026.TA = 0;
+
+Create Spacecraft Mia1972;
+GMAT Mia1972.DateFormat = UTCGregorian;
+GMAT Mia1972.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT Mia1972.CoordinateSystem = LunaMJ2000Eq;
+GMAT Mia1972.DisplayStateType = Keplerian;
+GMAT Mia1972.SMA = 1838.2;
+GMAT Mia1972.ECC = 0.001;
+GMAT Mia1972.INC = 11;
+GMAT Mia1972.RAAN = 0;
+GMAT Mia1972.AOP = 0;
+GMAT Mia1972.TA = 0;
+
+Create ReportFile R;
+GMAT R.Filename = 'D:/Escritorio/MUSE/Mates/AM1_Grupo_2/resultados/inc_mia.txt';
+GMAT R.Precision = 12;
+GMAT R.WriteHeaders = true;
+GMAT R.WriteReport = true;
+
+BeginMissionSequence;
+Report R Mia2026.LunaEcuador.INC Mia2026.LunaEcuador.RAAN Mia2026.LunaEcuador.AOP Mia1972.LunaEcuador.INC Mia1972.LunaEcuador.RAAN Mia1972.LunaEcuador.AOP;

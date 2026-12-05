@@ -24,7 +24,7 @@ $env:GMAT_MCP_CONFIG = "GMAT-mcp\profiles.local.toml"
 & $py barridos\barrido.py minigrid --integrador gbs --rtol 1e-10 --atol 1e-10 --sesiones 2
 
 # 3) los integradores de GMAT sobre las mismas orbitas, hasta el mismo instante que el GBS
-#    (lee las vidas utiles de resultados\minigrid\gbs_tol1e-10_1sesion_rep1\resumen.csv; --rep N repite)
+#    (lee las vidas utiles de resultados\minigrid\DANI\gbs_medianarep1\resumen.csv; --rep N repite)
 & $py barridos\coste_gmat.py minigrid --integrador PrinceDormand78 --tol 1e-10 --rep 1
 
 # 4) speedup con 1, 2 y 4 sesiones, y tabla final

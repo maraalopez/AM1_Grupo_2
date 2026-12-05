@@ -7,7 +7,7 @@ Orbitas: a = 1838.2 km (altitud 100 km), e = 0.001, RAAN = 0, AOP = 0, TA = 0, i
 lunar, epoca 24-abr-1972 22:00 UTC. Fisica: LP165P 50x50 + Tierra y Sol, sin SRP. Horizonte 120 dias,
 parada al llegar a 1738.2 km del centro de la Luna. GBS con rtol = atol = 1e-10, sin efemerides.
 
-## Resultados (1 sesion, 4 repeticiones: carpetas `gbs_tol1e-10_1sesion_rep1` a `rep4`)
+## Resultados (1 sesion, 4 repeticiones: carpetas `gbs_medianarep1` a `gbs_medianarep4`, en esta misma carpeta `DANI`)
 
 | Inclinacion | Vida util | Evaluaciones de f | Tiempo (mediana) | Tiempo (min-max) |
 | --- | --- | --- | --- | --- |
@@ -22,7 +22,7 @@ Solo cambia el tiempo. Suma de los 5 casos en cada repeticion: 509, 569, 553, 44
 
 Altitud final de los casos que no chocan (al dia 120, no la minima): 27 deg 60,7 km; 50 deg 103,6 km; 76 deg 60,7 km.
 
-## Speedup (carpeta `gbs_tol1e-10_escalado_1-2-4_sesiones`, 5 casos)
+## Speedup (carpeta `gbs_paralelizacion`, con `sesiones_1`, `sesiones_2` y `sesiones_4`, 5 casos)
 
 | Sesiones | Tiempo total | Speedup | Eficiencia |
 | --- | --- | --- | --- |
@@ -48,6 +48,9 @@ exactamente las mismas evaluaciones. Por eso se da la mediana y el rango, y la m
 
 ## Pendiente
 
-- `pd78_tol1e-10_DESCARTADO_rep1..rep3`: **no usar**. `coste_gmat.py` no ha contado los pasos (nfev = 0, el
-  fichero .e sale vacio) y su vida util del caso de 11 deg (12,187 d) no coincide con la de GMAT (12,106 d).
+- **Coste de PD78 (integrador de GMAT): sin hacer.** `coste_gmat.py` no consigue contar los pasos al lanzarlo desde
+  el script (el fichero `.e` de efemerides sale vacio, aunque desde el chat si se escribe; no se ha encontrado la
+  causa), asi que no hay `nfev`. El script ya compara hasta el mismo instante que el GBS (para no depender del stop
+  de GMAT, que en 11 deg se salta el primer contacto rasante y se para en 12,187 d en lugar de 12,106 d) y se
+  detiene con un error si cuenta 0 pasos.
 - Ficha del ordenador (procesador, nucleos fisicos, RAM).
