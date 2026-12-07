@@ -21,6 +21,10 @@ Base: repositorio `dcajacob/GMAT-mcp`, commit `e29ff14`. Todo el MCP está en
 | `list_integrators` (con versión y argumentos opcionales de cada uno) | Noa, ampliada | Ver qué integradores hay y qué aceptan |
 | `plot_gbs`: `orbit_3d`, `ground_track` (Tierra y Luna), `error_kepler` | Noa, ampliada a la Luna | Gráficas sin pasar por la IA |
 | `plot_gbs`: `elements` (excentricidad y altitud del periapsis frente al tiempo, con el choque marcado) | Nuevo | Es la gráfica de la misión lunar |
+| `plot_barrido`: `vida` (vida útil frente a inclinación, o mapa inclinación × altitud), `periapsis`, `coste`, `tiempos`, `speedup`, `gantt`, `trabajo_precision` (con `referencia`), `grado`. Lee lo que escriben `barridos/barrido.py` y `coste_gmat.py`; módulo `barrido_plots.py` | Nuevo (7-dic) | Todas las gráficas del barrido salen del MCP. No necesita sesión |
+| `plot_gbs`: `keplerian` (SMA, ECC, INC, RAAN, AOP y altitud de periapsis/apoapsis; ángulos sobre el ecuador lunar como `LunaEcuador` de GMAT) y `vs_gmat` (diferencia con un informe de GMAT de la misma órbita, `gmat_report`) | Nuevo (7-dic) | Equivalen al XYPlot de GMAT y a la validación GBS frente a GMAT |
+| Polo y rotación de la Luna con el modelo IAU completo (términos periódicos) en `gbs_plots.py` | Corregido (7-dic) | Sin ellos la inclinación salía hasta 0,9° distinta de la de GMAT y la traza lunar desplazada; ahora coincide a 0,02° |
+| `plot_results` (resultados de `run_mission`): textura de la Luna en `ground_track` y eje de tiempo en días en misiones largas | Ampliado (7-dic) | Gráficas de GMAT de órbitas lunares sin la GUI |
 
 ## Parámetros de `propagate_custom`
 

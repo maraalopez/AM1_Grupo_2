@@ -60,7 +60,7 @@ def leer_referencia(ruta):
 
 def leer_informe(ruta):
     """Informe de script_caso: dias, fecha (4 palabras), X..VZ, ECC, INC, Altitude, hp.
-    Salta cabeceras (GMAT las repite) y devuelve filas [dia, ecc, altitud, hp]."""
+    Salta cabeceras (GMAT las repite) y devuelve filas [dia, ecc, altitud, hp, X, Y, Z, VX, VY, VZ]."""
     filas = []
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():
         p = linea.split()
@@ -68,7 +68,7 @@ def leer_informe(ruta):
             v = [float(p[0])] + [float(x) for x in p[5:]]
         except (ValueError, IndexError):
             continue
-        filas.append([v[0], v[7], v[9], v[10]])        # dia, ecc, altitud, hp
+        filas.append([v[0], v[7], v[9], v[10]] + v[1:7])  # dia, ecc, altitud, hp, estado
     return filas
 
 
@@ -125,7 +125,8 @@ async def main_async(a):
                 run = await mcp.ejecutar(sesion)
                 t_pared = segundos(run)
                 diario = leer_informe(informe)
-                dia, ecc, alt, _ = diario[-1]                  # estado en `hasta` (alt ~ 0 si choca)
+                dia, ecc, alt, _ = diario[-1][:4]              # estado en `hasta` (alt ~ 0 si choca)
+                estado_final = diario[-1][4:10]
                 # 2) corrida de PASOS
                 pasos = None
                 if not a.sin_pasos:
@@ -151,7 +152,9 @@ async def main_async(a):
                            t_pared_s=t_pared,
                            mcp=dict(timing=dict(nfev=nfev, total_s=t_pared),
                                     stats=dict(n_aceptados=pasos, n_rechazados=None),
-                                    nfev_origen="estimado"))
+                                    nfev_origen="estimado",
+                                    # para plot_barrido kind=trabajo_precision
+                                    final_state=estado_final, final_time_s=dia * 86400.0))
                 L.guardar_json(reg, salida / (cid + ".json"))
                 filas.append((c, reg, pasos))
                 print("  %-12s vida = %.4f d (%s)  pasos = %s  nfev~ %s  t = %.1f s"

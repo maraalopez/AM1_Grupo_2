@@ -358,23 +358,31 @@ def create_server(manager: Manager) -> MCPServer:
     @tool
     async def plot_gbs(
         gmat_session: str,
-        kind: Literal["orbit_3d", "ground_track", "elements", "error_kepler"] = "orbit_3d",
+        kind: Literal["orbit_3d", "ground_track", "elements", "keplerian", "vs_gmat",
+                      "error_kepler"] = "orbit_3d",
         output_dir: str | None = None,
         station_lat: float | None = None,
         station_lon: float | None = None,
         station_name: str = "Station",
         mu: float | None = None,
+        gmat_report: str | None = None,
     ) -> CallToolResult:
         """Plot a propagate_custom result (PNG/SVG files and an inline image).
 
         By default uses the session's most recent propagate_custom result; output_dir selects
         another one (its output_dir). Needs the ephemeris CSV (ephemeris_step_s > 0), or
-        history.csv for kind=elements. kind: orbit_3d (MJ2000Eq around the central body),
-        ground_track (approximate body-fixed track: GMST for Earth, IAU rotation for Luna;
-        station_lat/station_lon in degrees mark a ground station), elements (eccentricity
-        and periapsis altitude against time: how a lunar orbit decays) or error_kepler
-        (position error against the exact two-body solution from the first state; only
-        meaningful for point-mass dynamics). mu defaults to the central body's value.
+        history.csv for kind=elements/keplerian. kind: orbit_3d (MJ2000Eq around the central
+        body; like GMAT OrbitView), ground_track (body-fixed track: GMST for Earth, full IAU
+        rotation model for Luna; station_lat/station_lon in degrees mark a ground station;
+        like GMAT GroundTrackPlot), elements (eccentricity and periapsis altitude against
+        time: how a lunar orbit decays), keplerian (SMA, ECC, INC, RAAN, AOP and periapsis/
+        apoapsis altitude against time, angles on the central body's equator - for Luna like
+        GMAT's LunaEcuador (Axes = Equator); like a GMAT XYPlot of the Keplerian elements),
+        vs_gmat (difference against a GMAT ReportFile of the same orbit, gmat_report = its
+        path, with a time column - dias, ElapsedDays or ElapsedSecs - and X..VZ in the
+        central body MJ2000Eq frame; use ephemeris_step_s <= 60) or error_kepler (position
+        error against the exact two-body solution; only for point-mass dynamics).
+        mu defaults to the central body's value.
         """
         from .gbs_plots import buscar_resultado, dibujar
 
@@ -388,8 +396,67 @@ def create_server(manager: Manager) -> MCPServer:
             else None
         )
         data = await anyio.to_thread.run_sync(
-            dibujar, resultado, kind, texturas, estacion, mu
+            dibujar, resultado, kind, texturas, estacion, mu, gmat_report
         )
+        preview = Path(data.pop("preview")).read_bytes()
+        return CallToolResult(
+            content=[
+                TextContent(type="text", text=json.dumps(data)),
+                ImageContent(
+                    type="image", mime_type="image/png", data=base64.b64encode(preview).decode()
+                ),
+            ],
+            structured_content=data,
+        )
+
+    @tool
+    async def plot_barrido(
+        carpeta: str,
+        kind: Literal["vida", "periapsis", "coste", "tiempos", "speedup", "gantt",
+                      "trabajo_precision", "grado"] = "vida",
+        referencia: str | None = None,
+        output_dir: str | None = None,
+    ) -> CallToolResult:
+        """Plot the results of a lunar sweep (barridos/barrido.py, coste_gmat.py) as PNG/SVG.
+
+        carpeta: a results folder, absolute or relative to the repository's resultados/
+        folder (the one next to integrators_dir), e.g. 'minigrid/DANI/gbs_paralelizacion'.
+        kind:
+          vida - lifetime against inclination; with several altitudes, the lifetime map
+                 (inclination x altitude) as colours. Reads the <caso>.json files.
+          periapsis - periapsis altitude against time from <caso>_history.csv (barrido.py
+                 --historia) and from GMAT reports with 'dias' and 'hp' columns.
+          coste - f evaluations against simulated days (every resumen.csv below carpeta)
+                 and time per evaluation.
+          tiempos - time of each orbit (median and range over repetitions, 1-session runs if
+                 any), split into time inside GMAT and in our integrator.
+          speedup - needs escalado.csv and sesiones_<N>/ (barrido.py --escalado): measured
+                 speedup against ideal, the limit set by sharing out the orbits, and the
+                 slowdown of each orbit when sessions compete.
+          gantt - which orbit each session ran and when (needs the sesion, t_inicio_s and
+                 t_fin_s columns that barrido.py writes).
+          trabajo_precision - position error against `referencia` (a results folder with the
+                 same orbits and horizon at a very strict tolerance) against f evaluations,
+                 one curve per integrator, one point per tolerance/subfolder. Only orbits
+                 that end at the same instant as the reference are compared.
+          grado - time per f evaluation against the gravity degree (caso.grado).
+        Files go to <carpeta>/plots/, or to output_dir (absolute or relative to resultados/,
+        created if needed) named <carpeta>_<kind>.png/.svg. Does not need a GMAT session.
+        """
+        from .barrido_plots import dibujar_barrido, resolver_carpeta
+
+        carpeta_integradores = manager.config.server.integrators_dir
+        base = carpeta_integradores.parent / "resultados" if carpeta_integradores else None
+        ruta = resolver_carpeta(carpeta, base)
+        ruta_ref = resolver_carpeta(referencia, base) if referencia else None
+        salida = None
+        if output_dir:
+            salida = Path(output_dir)
+            if not salida.is_absolute():
+                if base is None:
+                    raise ValueError("Relative output_dir needs integrators_dir configured")
+                salida = base / salida
+        data = await anyio.to_thread.run_sync(dibujar_barrido, ruta, kind, ruta_ref, salida)
         preview = Path(data.pop("preview")).read_bytes()
         return CallToolResult(
             content=[

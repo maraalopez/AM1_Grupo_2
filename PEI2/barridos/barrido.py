@@ -48,8 +48,10 @@ def parametros():
     return p.parse_args()
 
 
-async def un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida):
+async def un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida, t_ref=None,
+                  n_sesion=0):
     t0 = time.perf_counter()
+    t_ref = t0 if t_ref is None else t_ref
     await mcp.cargar(sesion, carpeta_mision / caso["script"])
     dias = a.dias or caso["horizonte_dias"]
     res = await mcp.llamar(
@@ -57,7 +59,8 @@ async def un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida):
         integrator=a.integrador, rtol=a.rtol, atol=a.atol,
         ephemeris_step_s=a.efemerides, stop_radius_km=a.radio_choque,
         history_step_s=a.historia, options=opciones)
-    t_pared = time.perf_counter() - t0
+    t1 = time.perf_counter()
+    t_pared = t1 - t0
     parada = res.get("stop") or {}
     vida = parada.get("lifetime_days")        # si no choca: el horizonte
     choco = bool(parada.get("stopped"))
@@ -66,7 +69,9 @@ async def un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida):
                            opciones=opciones, horizonte_dias=dias,
                            radio_choque=a.radio_choque, efemerides_s=a.efemerides),
                resultado=dict(vida_dias=vida, choco=choco),
-               t_pared_s=t_pared, mcp=res)
+               t_pared_s=t_pared, mcp=res,
+               # para el diagrama de Gantt (plot_barrido kind=gantt)
+               sesion=n_sesion, t_inicio_s=t0 - t_ref, t_fin_s=t1 - t_ref)
     L.guardar_json(reg, salida / (caso["caso_id"] + ".json"))
     if a.historia > 0:
         h = Path((res.get("history") or {}).get("path", ""))
@@ -85,14 +90,15 @@ async def barrer(a, n_sesiones, salida, casos, carpeta_mision, opciones):
     async with L.conectar(a.config) as mcp:
         sesiones = [await mcp.crear_sesion() for _ in range(n_sesiones)]
 
-        async def trabajador(sesion):
+        async def trabajador(n_sesion, sesion):
             while True:
                 try:
                     caso = cola.get_nowait()
                 except asyncio.QueueEmpty:
                     return
                 try:
-                    reg = await un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida)
+                    reg = await un_caso(mcp, sesion, caso, carpeta_mision, a, opciones, salida,
+                                        t_ref=t0, n_sesion=n_sesion)
                     registros.append(reg)
                     nfev = (reg["mcp"].get("timing") or {}).get("nfev")
                     print("  %-12s vida = %s d (%s)  nfev = %s   t = %.1f s"
@@ -105,7 +111,7 @@ async def barrer(a, n_sesiones, salida, casos, carpeta_mision, opciones):
 
         t0 = time.perf_counter()
         try:
-            await asyncio.gather(*(trabajador(s) for s in sesiones))
+            await asyncio.gather(*(trabajador(k, s) for k, s in enumerate(sesiones)))
         finally:
             total = time.perf_counter() - t0
             for s in sesiones:
@@ -120,7 +126,7 @@ def escribir_resumen(registros, total, n_sesiones, salida):
         w = csv.writer(fh)
         w.writerow(["caso_id", "inc", "raan", "aop", "vida_dias", "choco", "nfev",
                     "nfev_origen", "n_aceptados", "n_rechazados", "t_total_s", "t_gmat_s", "t_integrador_s",
-                    "t_pared_s", "sesiones", "t_barrido_s"])
+                    "t_pared_s", "sesiones", "t_barrido_s", "sesion", "t_inicio_s", "t_fin_s"])
         for r in registros:
             m = r["mcp"]
             ti = m.get("timing") or {}
@@ -130,7 +136,8 @@ def escribir_resumen(registros, total, n_sesiones, salida):
                         r["resultado"]["vida_dias"], r["resultado"]["choco"], ti.get("nfev"), "contado_mcp",
                         st.get("n_aceptados"), st.get("n_rechazados"), ti.get("total_s"),
                         ti.get("inside_gmat_s"), ti.get("integrator_s"), "%.3f" % r["t_pared_s"],
-                        n_sesiones, "%.3f" % total])
+                        n_sesiones, "%.3f" % total, r.get("sesion", ""),
+                        "%.3f" % r.get("t_inicio_s", 0.0), "%.3f" % r.get("t_fin_s", 0.0)])
 
 
 def main():

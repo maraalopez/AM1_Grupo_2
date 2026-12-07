@@ -66,37 +66,94 @@ def leer_historia(resultado: dict):
     return t, X, ruta
 
 
+def dias_j2000(a1_mjd):
+    """Días desde J2000 (TDB ~ A1, A1 = TAI + 0.0343817 s, TAI - UTC = 37 s)."""
+    return a1_mjd + 2430000.0 - (37.0 + 0.0343817) / 86400.0 - 2451545.0
+
+
+def _argumentos_luna(d):
+    """Ángulos E1..E13 del modelo IAU (WGCCRE 2009) de orientación de la Luna, en rad."""
+    from numpy import radians
+
+    tabla = {1: (125.045, -0.0529921), 2: (250.089, -0.1059842), 3: (260.008, 13.0120009),
+             4: (176.625, 13.3407154), 5: (357.529, 0.9856003), 6: (311.589, 26.4057084),
+             7: (134.963, 13.0649930), 8: (276.617, 0.3287146), 9: (34.226, 1.7484877),
+             10: (15.134, -0.1589763), 11: (119.743, 0.0036096), 12: (239.961, 0.1643573),
+             13: (25.053, 12.9590088)}
+    return {k: radians(a + b * d) for k, (a, b) in tabla.items()}
+
+
+def polo_luna(d):
+    """(alfa0, delta0) del polo norte lunar en grados, con los términos periódicos IAU.
+
+    Sin ellos la inclinación sobre el ecuador lunar sale hasta 0,9 grados distinta de la de
+    GMAT (ejes Equator de Luna); con ellos coincide a unas centésimas de grado.
+    """
+    from numpy import cos, sin
+
+    E = _argumentos_luna(d)
+    T = d / 36525.0
+    alfa = (269.9949 + 0.0031 * T - 3.8787 * sin(E[1]) - 0.1204 * sin(E[2]) + 0.0700 * sin(E[3])
+            - 0.0172 * sin(E[4]) + 0.0072 * sin(E[6]) - 0.0052 * sin(E[10]) + 0.0043 * sin(E[13]))
+    delta = (66.5392 + 0.0130 * T + 1.5419 * cos(E[1]) + 0.0239 * cos(E[2]) - 0.0278 * cos(E[3])
+             + 0.0068 * cos(E[4]) - 0.0029 * cos(E[6]) + 0.0009 * cos(E[7]) + 0.0008 * cos(E[10])
+             - 0.0009 * cos(E[13]))
+    return alfa, delta
+
+
 def angulo_rotacion_grados(cuerpo: str, a1_mjd):
     """Ángulo de rotación del cuerpo respecto a los ejes MJ2000Eq (aproximado).
 
     Tierra: tiempo sidéreo medio de Greenwich (IAU 1982).
-    Luna: modelo IAU de rotación, W = 38.3213 + 13.17635815 d (sin términos periódicos).
-    A1 -> UTC: A1 = TAI + 0.0343817 s y TAI - UTC = 37 s (desde 2017).
+    Luna: modelo IAU (WGCCRE 2009) de W, con sus términos periódicos.
     """
-    jd = a1_mjd + 2430000.0 - (37.0 + 0.0343817) / 86400.0
-    d = jd - 2451545.0
+    from numpy import sin
+
+    d = dias_j2000(a1_mjd)
     if cuerpo == "Luna":
-        return (38.3213 + 13.17635815 * d) % 360.0
+        E = _argumentos_luna(d)
+        W = (38.3213 + 13.17635815 * d - 1.4e-12 * d**2 + 3.5610 * sin(E[1]) + 0.1208 * sin(E[2])
+             - 0.0642 * sin(E[3]) + 0.0158 * sin(E[4]) + 0.0252 * sin(E[5]) - 0.0066 * sin(E[6])
+             - 0.0047 * sin(E[7]) - 0.0046 * sin(E[8]) + 0.0028 * sin(E[9]) + 0.0052 * sin(E[10])
+             + 0.0040 * sin(E[11]) + 0.0019 * sin(E[12]) - 0.0044 * sin(E[13]))
+        return W % 360.0
     T = d / 36525.0
     return (280.46061837 + 360.98564736629 * d + 0.000387933 * T**2 - T**3 / 38710000.0) % 360.0
 
 
+def ejes_ecuador(cuerpo: str, a1_mjd):
+    """Ejes (x, y, z) del ecuador del cuerpo en MJ2000Eq, uno por instante (n x 3 cada uno).
+
+    z = polo norte del cuerpo; x = nodo ascendente de su ecuador sobre el ecuador de J2000
+    (como los ejes Equator de GMAT). Para la Tierra son los propios ejes MJ2000Eq.
+    """
+    from numpy import atleast_1d, cos, ones_like, radians, sin, stack, zeros_like
+
+    a1 = atleast_1d(a1_mjd).astype(float)
+    if cuerpo != "Luna":
+        uno, cero = ones_like(a1), zeros_like(a1)
+        return (stack([uno, cero, cero], axis=1), stack([cero, uno, cero], axis=1),
+                stack([cero, cero, uno], axis=1))
+    alfa, delta = polo_luna(dias_j2000(a1))
+    a0, d0 = radians(alfa), radians(delta)
+    x = stack([-sin(a0), cos(a0), zeros_like(a0)], axis=1)
+    z = stack([cos(d0) * cos(a0), cos(d0) * sin(a0), sin(d0)], axis=1)
+    y = stack([z[:, 1] * x[:, 2] - z[:, 2] * x[:, 1], z[:, 2] * x[:, 0] - z[:, 0] * x[:, 2],
+               z[:, 0] * x[:, 1] - z[:, 1] * x[:, 0]], axis=1)
+    return x, y, z
+
+
 def a_ejes_del_cuerpo(cuerpo: str, X, a1):
     """Posiciones en ejes fijos al cuerpo (para la traza): lon, lat en grados."""
-    from numpy import arcsin, arctan2, cos, degrees, radians, sin, stack
+    from numpy import arcsin, arctan2, degrees, stack, sum as suma
     from numpy.linalg import norm
 
     r = X[:, :3]
     if cuerpo == "Luna":
-        # Polo norte de la Luna (IAU): alfa0 = 269.9949 deg, delta0 = 66.5392 deg
-        a0, d0 = radians(269.9949), radians(66.5392)
-        # Ejes intermedios: z = polo, x = nodo del ecuador lunar sobre el ecuador de J2000
-        # (desde ahí mide la IAU el ángulo W)
-        x1 = stack([-sin(a0), cos(a0), 0.0])
-        z1 = stack([cos(d0) * cos(a0), cos(d0) * sin(a0), sin(d0)])
-        y1 = stack([z1[1] * x1[2] - z1[2] * x1[1], z1[2] * x1[0] - z1[0] * x1[2],
-                    z1[0] * x1[1] - z1[1] * x1[0]])
-        r = stack([r @ x1, r @ y1, r @ z1], axis=1)
+        # Ejes del ecuador lunar de cada instante (polo IAU con términos periódicos);
+        # desde su eje x mide la IAU el ángulo W
+        x1, y1, z1 = ejes_ecuador(cuerpo, a1)
+        r = stack([suma(r * x1, axis=1), suma(r * y1, axis=1), suma(r * z1, axis=1)], axis=1)
     lon = (degrees(arctan2(r[:, 1], r[:, 0])) - angulo_rotacion_grados(cuerpo, a1) + 180) % 360 - 180
     lat = degrees(arcsin(r[:, 2] / norm(r, axis=1)))
     return lon, lat
@@ -114,6 +171,86 @@ def elementos(X, mu):
     e = norm(e_vec, axis=1)
     a = 1.0 / (2.0 / rn - suma(v * v, axis=1) / mu)
     return e, a * (1.0 - e)
+
+
+def elementos_keplerianos(X, mu, ejes):
+    """a, e, i, RAAN, AOP (grados) respecto al ecuador dado por ejes = (x, y, z) por instante."""
+    from numpy import arccos, arctan2, clip, cross, degrees, stack, sum as suma
+    from numpy.linalg import norm
+
+    x1, y1, z1 = ejes
+    r = stack([suma(X[:, :3] * x1, axis=1), suma(X[:, :3] * y1, axis=1),
+               suma(X[:, :3] * z1, axis=1)], axis=1)
+    v = stack([suma(X[:, 3:6] * x1, axis=1), suma(X[:, 3:6] * y1, axis=1),
+               suma(X[:, 3:6] * z1, axis=1)], axis=1)
+    rn = norm(r, axis=1)
+    h = cross(r, v)
+    hn = norm(h, axis=1)
+    e_vec = cross(v, h) / mu - r / rn[:, None]
+    e = norm(e_vec, axis=1)
+    a = 1.0 / (2.0 / rn - suma(v * v, axis=1) / mu)
+    inc = degrees(arccos(clip(h[:, 2] / hn, -1.0, 1.0)))
+    nodo = stack([-h[:, 1], h[:, 0], 0.0 * h[:, 0]], axis=1)       # z x h
+    raan = degrees(arctan2(nodo[:, 1], nodo[:, 0])) % 360.0
+    nn = norm(nodo, axis=1)
+    cos_w = suma(nodo * e_vec, axis=1) / (nn * e)
+    aop = degrees(arccos(clip(cos_w, -1.0, 1.0)))
+    aop = aop * (e_vec[:, 2] >= 0) + (360.0 - aop) * (e_vec[:, 2] < 0)
+    return a, e, inc, raan, aop
+
+
+def leer_informe_gmat(ruta: Path):
+    """Informe de GMAT (ReportFile): {"dias": ..., "X".."VZ": ...} si tiene esas columnas.
+
+    Acepta la cabecera repetida y las fechas Gregorian (4 palabras). Tiempo: columna
+    «dias», *.ElapsedDays o *.ElapsedSecs. Estado: las primeras columnas *.X ... *.VZ.
+    """
+    from numpy import array
+
+    lineas = Path(ruta).read_text(encoding="utf-8", errors="ignore").splitlines()
+    if not lineas:
+        raise GmatError("INVALID_ARGUMENT", f"Informe vacío: {ruta}")
+    cabecera = lineas[0].split()
+    posicion, desplazamiento = {}, 0
+    for k, nombre in enumerate(cabecera):
+        posicion[nombre] = k + desplazamiento
+        if nombre.endswith("Gregorian"):
+            desplazamiento += 3
+    def columna(sufijo):
+        nombres = [n for n in cabecera if n == sufijo or n.endswith("." + sufijo)]
+        return posicion[nombres[0]] if nombres else None
+    t_dias = columna("dias")
+    escala = 1.0
+    if t_dias is None:
+        t_dias = columna("ElapsedDays")
+    if t_dias is None:
+        t_dias, escala = columna("ElapsedSecs"), 1.0 / 86400.0
+    estado = [columna(c) for c in ("X", "Y", "Z", "VX", "VY", "VZ")]
+    if t_dias is None or None in estado:
+        raise GmatError("INVALID_ARGUMENT",
+                        "El informe de GMAT necesita una columna de tiempo (dias, ElapsedDays o "
+                        "ElapsedSecs) y el estado cartesiano X..VZ en el sistema del cuerpo central")
+    filas = [l.split() for l in lineas if l[:1].isdigit() or l[:1] == "-"]
+    necesarias = [t_dias] + estado
+    datos = array([[float(p[i]) for i in necesarias] for p in filas if len(p) > max(necesarias)])
+    if not len(datos):
+        raise GmatError("INVALID_ARGUMENT", f"El informe no tiene filas numéricas: {ruta}")
+    return datos[:, 0] * escala, datos[:, 1:7]
+
+
+def hermite(t, X, t_nuevo):
+    """Interpola estados (posición con su velocidad) con polinomios cúbicos de Hermite."""
+    from numpy import clip, searchsorted
+
+    k = clip(searchsorted(t, t_nuevo) - 1, 0, len(t) - 2)
+    h = (t[k + 1] - t[k])[:, None]
+    s = ((t_nuevo - t[k])[:, None]) / h
+    p0, p1, v0, v1 = X[k, :3], X[k + 1, :3], X[k, 3:6], X[k + 1, 3:6]
+    h00, h10, h01, h11 = 2 * s**3 - 3 * s**2 + 1, s**3 - 2 * s**2 + s, -2 * s**3 + 3 * s**2, s**3 - s**2
+    pos = h00 * p0 + h10 * h * v0 + h01 * p1 + h11 * h * v1
+    d00, d10, d01, d11 = 6 * s**2 - 6 * s, 3 * s**2 - 4 * s + 1, -6 * s**2 + 6 * s, 3 * s**2 - 2 * s
+    vel = (d00 * p0 + d01 * p1) / h + d10 * v0 + d11 * v1
+    return pos, vel
 
 
 def kepler(x0, t, mu):
@@ -148,13 +285,14 @@ def kepler(x0, t, mu):
     return salida
 
 
-def dibujar(resultado: dict, kind: str, texturas: Path, estacion, mu: float | None) -> dict:
+def dibujar(resultado: dict, kind: str, texturas: Path, estacion, mu: float | None,
+            informe_gmat: str | None = None) -> dict:
     import matplotlib
 
     matplotlib.use("Agg")
     from matplotlib import patheffects
     from matplotlib import pyplot as plt
-    from numpy import abs as np_abs, arange, diff, flatnonzero, maximum, ptp, split
+    from numpy import abs as np_abs, arange, diff, flatnonzero, maximum, median, ptp, split
     from numpy.linalg import norm
 
     cuerpo = resultado.get("central_body", "Earth")
@@ -162,7 +300,7 @@ def dibujar(resultado: dict, kind: str, texturas: Path, estacion, mu: float | No
     mu = mu or datos["mu"]
     integrador = resultado.get("integrator", "?")
     carpeta = Path(resultado["_carpeta"])
-    fig = plt.figure(figsize=(9, 6), layout="constrained")
+    fig = plt.figure(figsize=(10, 7.5) if kind == "keplerian" else (9, 6), layout="constrained")
     extra = {}
     try:
         if kind == "orbit_3d":
@@ -238,9 +376,81 @@ def dibujar(resultado: dict, kind: str, texturas: Path, estacion, mu: float | No
             ax.text(0.01, 0.97, f"Error final: {err_mm[-1]:.3g} mm · máximo: {err_mm.max():.3g} mm",
                     transform=ax.transAxes, va="top", fontsize=9)
             extra = {"final_error_mm": float(err_mm[-1]), "max_error_mm": float(err_mm.max())}
+        elif kind == "keplerian":
+            if mu is None:
+                raise GmatError("INVALID_ARGUMENT", f"Falta mu para {cuerpo}")
+            t, X, origen = leer_historia(resultado)
+            if resultado.get("epoch_a1mjd") is None and cuerpo == "Luna":
+                raise GmatError("RESULTS_UNAVAILABLE", "El resultado no tiene epoch_a1mjd")
+            a1 = float(resultado.get("epoch_a1mjd") or 0.0) + t / 86400.0
+            a, e, inc, raan, aop = elementos_keplerianos(X, mu, ejes_ecuador(cuerpo, a1))
+            dias = t / 86400.0
+            ecuador = "ecuador lunar" if cuerpo == "Luna" else "MJ2000Eq"
+            radio = datos["radio"] or 0.0
+            paneles = [(a, "Semieje mayor [km]", "-"), (e, "Excentricidad", "-"),
+                       (inc, f"Inclinación [deg] ({ecuador})", "-"),
+                       (raan, f"RAAN [deg] ({ecuador})", "."),
+                       (aop, "Argumento del periapsis [deg]", ".")]
+            ejes = fig.subplots(3, 2, sharex=True).ravel()
+            for ax, (valores, nombre, estilo) in zip(ejes, paneles):
+                if estilo == ".":            # ángulos: puntos, sin rayas verticales al dar la vuelta
+                    ax.plot(dias, valores, ".", markersize=1.5, color="tab:blue")
+                    ax.set(ylim=(0, 360), yticks=(0, 90, 180, 270, 360))
+                else:
+                    ax.plot(dias, valores, linewidth=0.8, color="tab:blue")
+                ax.set(ylabel=nombre)
+            ejes[5].plot(dias, a * (1 + e) - radio, linewidth=0.9, color="tab:orange", label="apoapsis")
+            ejes[5].plot(dias, a * (1 - e) - radio, linewidth=0.9, color="tab:red", label="periapsis")
+            if datos["radio"]:
+                ejes[5].axhline(0.0, color="black", linewidth=0.8)
+            ejes[5].set(ylabel="Altitud [km]" if datos["radio"] else "Radio [km]")
+            ejes[5].legend(fontsize=8)
+            for ax in ejes[-2:]:
+                ax.set(xlabel="Tiempo [días]")
+            fig.suptitle(f"Elementos osculadores ({integrador}, {cuerpo})")
+            extra = {"sma_km": [float(a[0]), float(a[-1])], "ecc": [float(e[0]), float(e[-1])],
+                     "inc_deg": [float(inc[0]), float(inc[-1])],
+                     "raan_deg": [float(raan[0]), float(raan[-1])],
+                     "aop_deg": [float(aop[0]), float(aop[-1])], "frame_inc": ecuador}
+        elif kind == "vs_gmat":
+            if not informe_gmat:
+                raise GmatError("INVALID_ARGUMENT",
+                                "kind=vs_gmat necesita gmat_report: un informe de GMAT de la misma "
+                                "órbita con tiempo y X..VZ en el sistema del cuerpo central")
+            t, _, X, origen = leer_efemeride(resultado)
+            dias_g, Xg = leer_informe_gmat(Path(informe_gmat))
+            dentro = (dias_g * 86400.0 >= t[0]) & (dias_g * 86400.0 <= t[-1])
+            dias_g, Xg = dias_g[dentro], Xg[dentro]
+            if len(dias_g) < 2:
+                raise GmatError("INVALID_ARGUMENT",
+                                "El informe de GMAT no se solapa en el tiempo con la efeméride del GBS")
+            pos, vel = hermite(t, X, dias_g * 86400.0)
+            dr = norm(pos - Xg[:, :3], axis=1) * 1e3
+            dv = norm(vel - Xg[:, 3:6], axis=1) * 1e6
+            ax = fig.add_subplot(2, 1, 1)
+            ax.semilogy(dias_g, maximum(dr, 1e-6), color="tab:red", linewidth=0.9)
+            ax.set(ylabel="|r GBS − r GMAT| [m]", title=f"{integrador} frente a GMAT ({Path(informe_gmat).name})")
+            ax2 = fig.add_subplot(2, 1, 2, sharex=ax)
+            if mu is not None:
+                _, rp_g = elementos(Xg, mu)
+                _, rp_b = elementos(X, mu)
+                radio = datos["radio"] or 0.0
+                ax2.plot(t / 86400.0, rp_b - radio, color="tab:blue", linewidth=1.6, label=integrador)
+                ax2.plot(dias_g, rp_g - radio, "--", color="black", linewidth=0.9, label="GMAT")
+                ax2.set(ylabel="Altitud del periapsis [km]" if datos["radio"] else "Radio del periapsis [km]")
+                ax2.legend(fontsize=8)
+            ax2.set(xlabel="Tiempo [días]")
+            paso = float(median(diff(t)))
+            if paso > 120.0:
+                ax.text(0.01, 0.03, f"Aviso: efeméride cada {paso:g} s; la interpolación añade error. "
+                        "Usa ephemeris_step_s <= 60", transform=ax.transAxes, fontsize=8, color="tab:red")
+            extra = {"gmat_report": str(informe_gmat), "compared_points": int(len(dias_g)),
+                     "ephemeris_step_s": paso,
+                     "dr_max_m": float(dr.max()), "dr_final_m": float(dr[-1]),
+                     "dv_max_mm_s": float(dv.max()), "dias_final": float(dias_g[-1])}
         else:
-            raise GmatError("INVALID_ARGUMENT",
-                            "kind debe ser orbit_3d, ground_track, elements o error_kepler")
+            raise GmatError("INVALID_ARGUMENT", "kind debe ser orbit_3d, ground_track, elements, "
+                            "keplerian, vs_gmat o error_kepler")
         for eje in fig.axes:
             eje.grid(alpha=0.3)
         fig.supxlabel(f"{origen.name} · {len(t)} puntos", fontsize=8)

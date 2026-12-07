@@ -39,8 +39,28 @@ $env:GMAT_MCP_CONFIG = "GMAT-mcp\profiles.local.toml"
 
 `resultados/<nombre>/<etiqueta>/<caso>.json` con el caso, la configuración y el resultado completo del MCP
 (`timing.nfev`, `stop.lifetime_days`, `stats`...), `resumen.csv` y, con `--historia <s>`, `<caso>_history.csv`.
+Desde el 7-dic, `barrido.py` guarda tambien `sesion`, `t_inicio_s` y `t_fin_s` de cada orbita (para el
+diagrama de Gantt) y `coste_gmat.py` guarda el estado final (`mcp.final_state`, para el diagrama de
+trabajo-precision).
 La columna `nfev_origen` dice de dónde sale `nfev`: `contado_mcp` (lo cuenta el MCP, igual para todas las
 versiones del GBS) o `estimado` (GMAT no lo da: pasos × etapas del método, **cota inferior**).
+
+## Graficas (todas salen del MCP: herramienta `plot_barrido`)
+
+`carpeta` es relativa a `resultados/` (o absoluta). Se guardan en `<carpeta>/plots/` (PNG y SVG).
+
+| kind | Que dibuja | Necesita |
+| --- | --- | --- |
+| `vida` | Vida util frente a la inclinacion; con varias altitudes, el mapa en colores | `<caso>.json` |
+| `periapsis` | Altitud del periapsis frente al tiempo | `--historia 600`, o informes de GMAT con `hp` |
+| `coste` | Evaluaciones de f frente a dias simulados, y tiempo por evaluacion | `resumen.csv` |
+| `tiempos` | Tiempo de cada orbita (mediana y rango), GMAT frente a nuestro integrador | `resumen.csv` |
+| `speedup` | Speedup medido, ideal, limite del reparto y ralentizacion por caso | `--escalado 1 2 4` |
+| `gantt` | Que orbita hizo cada sesion y cuando | `barrido.py` del 7-dic |
+| `trabajo_precision` | Error frente a `referencia` contra evaluaciones, una curva por integrador | mismo `--dias` sin choques; referencia a 1e-13 |
+| `grado` | Tiempo por evaluacion segun el grado de la gravedad | barridos con distinto `--grado` |
+
+Para una orbita sola: `plot_gbs` (`elements`, `keplerian`, `ground_track`, `orbit_3d`, `vs_gmat` con un informe de GMAT).
 
 ## Reglas de medida (las mismas de siempre)
 
