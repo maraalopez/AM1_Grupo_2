@@ -436,9 +436,11 @@ def create_server(manager: Manager) -> MCPServer:
           gantt - which orbit each session ran and when (needs the sesion, t_inicio_s and
                  t_fin_s columns that barrido.py writes).
           trabajo_precision - position error against `referencia` (a results folder with the
-                 same orbits and horizon at a very strict tolerance) against f evaluations,
-                 one curve per integrator, one point per tolerance/subfolder. Only orbits
-                 that end at the same instant as the reference are compared.
+                 same orbits and horizon at a very strict tolerance) against f evaluations
+                 and against computing time (GMAT's own integrators, which do not report
+                 evaluations, appear only in the time panel), one curve per integrator, one
+                 point per tolerance/subfolder. Only orbits that end at the same instant as
+                 the reference are compared.
           grado - time per f evaluation against the gravity degree (caso.grado).
         Files go to <carpeta>/plots/, or to output_dir (absolute or relative to resultados/,
         created if needed) named <carpeta>_<kind>.png/.svg. Does not need a GMAT session.

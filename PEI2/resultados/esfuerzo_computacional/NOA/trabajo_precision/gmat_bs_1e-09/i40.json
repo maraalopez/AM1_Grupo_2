@@ -1,0 +1,38 @@
+{
+ "caso_id": "i40",
+ "caso": {
+  "inc": 40.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "grado": 50,
+  "dias": 10.0,
+  "epoca": "24 Apr 1972 22:00:00.000 UTC"
+ },
+ "config": {
+  "integrador": "GMAT BulirschStoer (C++)",
+  "rtol": 1e-09,
+  "atol": 1e-09,
+  "opciones": {}
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   308.7549144144577,
+   834.4639024120988,
+   1612.837338589103,
+   -1.609354545306056,
+   0.2054053257494261,
+   0.1524366869085399
+  ],
+  "final_time_s": 863999.9999998428,
+  "timing": {
+   "nfev": null,
+   "total_s": 10.939
+  }
+ }
+}

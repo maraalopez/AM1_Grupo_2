@@ -345,6 +345,9 @@ def _gantt(fig, carpeta: Path) -> dict:
 
 # ------------------------------------------------------------ trabajo-precision
 def _trabajo_precision(fig, carpeta: Path, referencia: Path | None) -> dict:
+    """Error frente a coste. Panel izquierdo: evaluaciones de f (solo los integradores que las
+    cuentan: los nuestros y los de GMAT con pasos contados). Panel derecho: tiempo de cálculo
+    (todos, también los integradores internos de GMAT, que no dan las evaluaciones)."""
     from numpy import array
     from numpy.linalg import norm
 
@@ -360,7 +363,8 @@ def _trabajo_precision(fig, carpeta: Path, referencia: Path | None) -> dict:
     for sub, d in registros(carpeta):
         m = d.get("mcp") or {}
         r = ref.get(d["caso_id"])
-        if r is None or not m.get("final_state") or not (m.get("timing") or {}).get("nfev"):
+        timing = m.get("timing") or {}
+        if r is None or not m.get("final_state") or not (timing.get("nfev") or timing.get("total_s")):
             continue
         if (carpeta / sub).resolve() == referencia.resolve():
             continue
@@ -368,27 +372,40 @@ def _trabajo_precision(fig, carpeta: Path, referencia: Path | None) -> dict:
             continue                                 # instante distinto (p. ej. un choque): no comparable
         error = norm(array(m["final_state"][:3]) - array(r["final_state"][:3])) * 1e3
         clave = (_etiqueta_integrador(d), sub)
-        nfev, err, tol = puntos.get(clave, (0.0, 0.0, (d.get("config") or {}).get("rtol")))
-        puntos[clave] = (nfev + float(m["timing"]["nfev"]), max(err, error), tol)
+        nfev, seg, err, tol = puntos.get(clave, (0.0, 0.0, 0.0, (d.get("config") or {}).get("rtol")))
+        nfev = None if nfev is None or not timing.get("nfev") else nfev + float(timing["nfev"])
+        seg = None if seg is None or not timing.get("total_s") else seg + float(timing["total_s"])
+        puntos[clave] = (nfev, seg, max(err, error), tol)
     if not puntos:
         raise GmatError("RESULTS_UNAVAILABLE",
                         "Ninguna órbita termina en el mismo instante que la referencia. Lanza los "
                         "barridos con el mismo --dias y sin choques en ese tramo")
-    ax = fig.add_subplot()
     curvas = {}
-    for (integrador, sub), (nfev, err, tol) in puntos.items():
-        curvas[integrador] = sorted(curvas.get(integrador, []) + [(nfev, err, tol, sub)])
-    for integrador, lista in curvas.items():
-        ax.loglog([p[0] for p in lista], [max(p[1], 1e-6) for p in lista], "o-", label=integrador)
-        for nfev, err, tol, _ in lista:
-            ax.annotate(f"{tol:g}" if tol else "", (nfev, max(err, 1e-6)), textcoords="offset points",
-                        xytext=(4, 4), fontsize=7)
-    ax.set(xlabel="Evaluaciones de f (suma de las órbitas)", ylabel="Error máximo de posición [m]",
-           title=f"Trabajo-precisión frente a {referencia.name} (abajo a la izquierda es mejor)")
-    ax.legend(fontsize=8, frameon=False)
-    return {"referencia": str(referencia), "curvas": {k: [{"nfev": p[0], "error_m": p[1], "tol": p[2],
-                                                           "carpeta": p[3]} for p in v]
-                                                      for k, v in curvas.items()}}
+    for (integrador, sub), (nfev, seg, err, tol) in puntos.items():
+        curvas[integrador] = curvas.get(integrador, []) + [(nfev, seg, err, tol, sub)]
+    hay_nfev = any(p[0] for lista in curvas.values() for p in lista)
+    hay_tiempo = any(p[1] for lista in curvas.values() for p in lista)
+    paneles = [(0, "Evaluaciones de f (suma de las órbitas)")] if hay_nfev else []
+    paneles += [(1, "Tiempo de cálculo [s] (suma de las órbitas)")] if hay_tiempo else []
+    colores = {k: f"C{i}" for i, k in enumerate(sorted(curvas))}
+    for n, (i, etiqueta) in enumerate(paneles):
+        ax = fig.add_subplot(1, len(paneles), n + 1)
+        for integrador, lista in sorted(curvas.items()):
+            lista = sorted([p for p in lista if p[i]], key=lambda p: -(p[3] or 0))   # por tolerancia
+            if not lista:
+                continue
+            ax.loglog([p[i] for p in lista], [max(p[2], 1e-6) for p in lista], "o-",
+                      color=colores[integrador], label=integrador)
+            for p in lista:
+                ax.annotate(f"{p[3]:g}" if p[3] else "", (p[i], max(p[2], 1e-6)),
+                            textcoords="offset points", xytext=(4, 4), fontsize=7)
+        ax.set(xlabel=etiqueta, ylabel="Error de posición al final [m]")
+        ax.legend(fontsize=8, frameon=False)
+    fig.suptitle(f"Trabajo-precisión frente a {referencia.name} (abajo a la izquierda es mejor)")
+    return {"referencia": str(referencia),
+            "curvas": {k: [{"nfev": p[0], "tiempo_s": p[1], "error_m": p[2], "tol": p[3],
+                            "carpeta": p[4]} for p in sorted(v, key=lambda p: -(p[3] or 0))]
+                       for k, v in curvas.items()}}
 
 
 # ----------------------------------------------------------------------- grado
@@ -424,7 +441,7 @@ def dibujar_barrido(carpeta: Path, kind: str, referencia: Path | None = None,
 
     if kind not in TIPOS:
         raise GmatError("INVALID_ARGUMENT", "kind debe ser " + ", ".join(TIPOS))
-    tamaños = {"coste": (11, 4.6), "gantt": (10, 6.5), "vida": (9, 5.2)}
+    tamaños = {"coste": (11, 4.6), "trabajo_precision": (12, 5), "gantt": (10, 6.5), "vida": (9, 5.2)}
     fig = plt.figure(figsize=tamaños.get(kind, (9, 5.5)), layout="constrained")
     try:
         funciones = {"vida": _vida, "periapsis": _periapsis, "coste": _coste, "tiempos": _tiempos,
