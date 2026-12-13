@@ -1,0 +1,41 @@
+{
+ "caso_id": "i27",
+ "caso": {
+  "inc": 27.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "grado": 4,
+  "dias": 10.0,
+  "epoca": "24 Apr 1972 22:00:00.000 UTC"
+ },
+ "config": {
+  "integrador": "Nuestro GBS en Python, Bulirsch (MCP)",
+  "rtol": 1e-08,
+  "atol": 1e-08,
+  "opciones": {
+   "secuencia": "bulirsch"
+  }
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   -14.840696075552842,
+   1203.2683524630152,
+   1395.4968043680158,
+   -1.6268857211780607,
+   0.057065611602716615,
+   -0.06275935741120287
+  ],
+  "final_time_s": 864000.0,
+  "timing": {
+   "nfev": 55163,
+   "total_s": 1.4601,
+   "gmat_s": 0.9394
+  }
+ }
+}
