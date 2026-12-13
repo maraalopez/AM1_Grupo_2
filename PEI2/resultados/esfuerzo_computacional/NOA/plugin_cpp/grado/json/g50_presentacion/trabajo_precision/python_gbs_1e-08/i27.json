@@ -1,0 +1,39 @@
+{
+ "caso_id": "i27",
+ "caso": {
+  "inc": 27.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "grado": 50,
+  "dias": 10.0,
+  "epoca": "24 Apr 1972 22:00:00.000 UTC"
+ },
+ "config": {
+  "integrador": "GBS Python, arm\u00f3nica (MCP)",
+  "rtol": 1e-08,
+  "atol": 1e-08,
+  "opciones": {}
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   72.74253361303613,
+   1201.1907889945778,
+   1400.7155417409367,
+   -1.6226278056717496,
+   0.0976224985696501,
+   -0.00915386160915177
+  ],
+  "final_time_s": 864000.0,
+  "timing": {
+   "nfev": 119774,
+   "total_s": 5.1224,
+   "gmat_s": 3.8144
+  }
+ }
+}

@@ -1,0 +1,36 @@
+%----------------------------------------------------------------------------
+% Efecto del grado del campo lunar en el coste (Noa, 12-dic-2026). Para el GBS en Python (propagate_custom).
+% i27: 100 km, e = 0.001, i = 27 deg (ecuador lunar), RAAN = AOP = TA = 0,
+% epoca 24 Apr 1972 22:00 UTC. LP165P 4x4 + Tierra y Sol, 10 dias. Solo ASCII.
+%----------------------------------------------------------------------------
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+Create CoordinateSystem LunaEcuador;
+GMAT LunaEcuador.Origin = Luna;
+GMAT LunaEcuador.Axes = Equator;
+Create ForceModel FM;
+GMAT FM.CentralBody = Luna;
+GMAT FM.PrimaryBodies = {Luna};
+GMAT FM.PointMasses = {Earth, Sun};
+GMAT FM.SRP = Off;
+GMAT FM.ErrorControl = RSSStep;
+GMAT FM.GravityField.Luna.Degree = 4;
+GMAT FM.GravityField.Luna.Order = 4;
+GMAT FM.GravityField.Luna.PotentialFile = 'LP165P.cof';
+
+Create Spacecraft Sat;
+GMAT Sat.DateFormat = UTCGregorian;
+GMAT Sat.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT Sat.CoordinateSystem = LunaMJ2000Eq;
+GMAT Sat.DisplayStateType = Cartesian;
+GMAT Sat.X = 1832.786783541495;
+GMAT Sat.Y = 114.5306359665774;
+GMAT Sat.Z = 0;
+GMAT Sat.VX = -0.06594284866747804;
+GMAT Sat.VY = 1.055256355531828;
+GMAT Sat.VZ = 1.246840254422166;
+Create Propagator Prop;
+GMAT Prop.FM = FM;
+GMAT Prop.Type = PrinceDormand78;
+BeginMissionSequence;

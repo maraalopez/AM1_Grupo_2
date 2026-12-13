@@ -1,0 +1,75 @@
+%----------------------------------------------------------------------------
+% Prueba pasos
+% Orbita inicial respecto al ECUADOR LUNAR de la fecha (LunaEcuador):
+%   i = 11
+% convertida con GMAT a LunaMJ2000Eq (estado cartesiano de abajo).
+% Fisica: LP165P 50x50 + Tierra y Sol como masas puntuales, sin SRP.
+% Solo caracteres ASCII (GMAT no acepta tildes, ni en los comentarios).
+%----------------------------------------------------------------------------
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+
+Create CoordinateSystem LunaEcuador;
+GMAT LunaEcuador.Origin = Luna;
+GMAT LunaEcuador.Axes = Equator;
+
+Create CoordinateSystem LunaFija;
+GMAT LunaFija.Origin = Luna;
+GMAT LunaFija.Axes = BodyFixed;
+
+Create Spacecraft Sat;
+GMAT Sat.DateFormat = UTCGregorian;
+GMAT Sat.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT Sat.CoordinateSystem = LunaMJ2000Eq;
+GMAT Sat.DisplayStateType = Cartesian;
+GMAT Sat.X = 1832.786783541495;
+GMAT Sat.Y = 114.5306359665774;
+GMAT Sat.Z = 0.0;
+GMAT Sat.VX = -0.0848227951371878;
+GMAT Sat.VY = 1.357384393777887;
+GMAT Sat.VZ = 0.907105728347442;
+
+Create ForceModel FM;
+GMAT FM.CentralBody = Luna;
+GMAT FM.PrimaryBodies = {Luna};
+GMAT FM.PointMasses = {Earth, Sun};
+GMAT FM.SRP = Off;
+GMAT FM.ErrorControl = RSSStep;
+GMAT FM.GravityField.Luna.Degree = 50;
+GMAT FM.GravityField.Luna.Order = 50;
+GMAT FM.GravityField.Luna.PotentialFile = 'LP165P.cof';
+
+Create Propagator Prop;
+GMAT Prop.FM = FM;
+GMAT Prop.Type = PrinceDormand78;
+GMAT Prop.InitialStepSize = 60;
+GMAT Prop.Accuracy = 1e-10;
+GMAT Prop.MinStep = 0.001;
+GMAT Prop.MaxStep = 600;
+GMAT Prop.MaxStepAttempts = 50;
+
+Create Variable dias hp;
+
+Create ReportFile Informe;
+GMAT Informe.Filename = 'C:/Users/noabe/OneDrive/Escritorio/Master/Cuatri 1/AM I/NEW Github/AM1_Grupo_2/PEI2/resultados/minigrid/NOA/prueba_pasos_coste_gmat/prueba_pasos_i11_informe.txt';
+GMAT Informe.Precision = 16;
+GMAT Informe.WriteHeaders = true;
+GMAT Informe.WriteReport = true;
+
+Create EphemerisFile Pasos;
+GMAT Pasos.Spacecraft = Sat;
+GMAT Pasos.Filename = 'C:/Users/noabe/OneDrive/Escritorio/Master/Cuatri 1/AM I/NEW Github/AM1_Grupo_2/PEI2/resultados/minigrid/NOA/prueba_pasos_coste_gmat/prueba_pasos_i11.e';
+GMAT Pasos.FileFormat = STK-TimePosVel;
+GMAT Pasos.StepSize = IntegratorSteps;
+GMAT Pasos.CoordinateSystem = LunaMJ2000Eq;
+GMAT Pasos.WriteEphemeris = true;
+
+BeginMissionSequence;
+GMAT dias = 0;
+GMAT hp = Sat.Luna.RadPer - 1738.2;
+Report Informe dias Sat.UTCGregorian Sat.LunaMJ2000Eq.X Sat.LunaMJ2000Eq.Y Sat.LunaMJ2000Eq.Z Sat.LunaMJ2000Eq.VX Sat.LunaMJ2000Eq.VY Sat.LunaMJ2000Eq.VZ Sat.Luna.ECC Sat.LunaEcuador.INC Sat.Luna.Altitude hp;
+Propagate Prop(Sat) {Sat.ElapsedDays = 12.105960065556888};
+GMAT dias = Sat.ElapsedDays;
+GMAT hp = Sat.Luna.RadPer - 1738.2;
+Report Informe dias Sat.UTCGregorian Sat.LunaMJ2000Eq.X Sat.LunaMJ2000Eq.Y Sat.LunaMJ2000Eq.Z Sat.LunaMJ2000Eq.VX Sat.LunaMJ2000Eq.VY Sat.LunaMJ2000Eq.VZ Sat.Luna.ECC Sat.LunaEcuador.INC Sat.Luna.Altitude hp;

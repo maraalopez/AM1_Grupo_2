@@ -451,11 +451,13 @@ def plot(directory: Path, dataset_id: str, kind="time_history", columns=None) ->
                 )
             ax = fig.add_subplot()
             provenance = directory / "provenance.json"
-            if provenance.exists() and cols[roles["Longitude"]].get("origin") == "Earth":
+            textures = {"Earth": "ModifiedBlueMarble.jpg", "Luna": "Moon_HermesCelestiaMotherlode.jpg"}
+            body = cols[roles["Longitude"]].get("origin")
+            if provenance.exists() and body in textures:
                 native = json.loads(provenance.read_text())
                 root = native.get("profile", {}).get("root")
                 if root:
-                    texture = Path(root) / "data/graphics/texture/ModifiedBlueMarble.jpg"
+                    texture = Path(root) / "data/graphics/texture" / textures[body]
                     if texture.is_file():
                         ax.imshow(
                             plt.imread(texture),
@@ -495,15 +497,17 @@ def plot(directory: Path, dataset_id: str, kind="time_history", columns=None) ->
             if len(units) > 1:
                 raise GmatError("INVALID_ARGUMENT", "Plot columns with the same units together")
             ax = fig.add_subplot()
+            # Long missions (e.g. lunar orbits over weeks) read better in days
+            in_days = np.nanmax(np.abs(a[:, roles["elapsed"]])) > 2 * 86400.0
             for name in requested:
                 for i, segment in enumerate(segments):
                     ax.plot(
-                        a[segment, roles["elapsed"]],
+                        a[segment, roles["elapsed"]] / (86400.0 if in_days else 1.0),
                         a[segment, names.index(name)],
                         label=name if i == 0 else None,
                     )
             ax.set(
-                xlabel="Elapsed time [s]",
+                xlabel="Elapsed time [days]" if in_days else "Elapsed time [s]",
                 ylabel=f"Value [{next(iter(units)) or 'unknown unit'}]",
                 title=dataset_id,
             )

@@ -1,0 +1,1 @@
+{"caso_id": "i40", "caso": {"inc": 40.0, "alt": 100.0, "ecc": 0.001, "grado": 50, "dias": 10.0}, "config": {"integrador": "GBS 1e-13"}, "resultado": {"choco": false, "vida_dias": 10.0}, "mcp": {"final_state": [308.7566508700283, 834.462970432752, 1612.8375958460235, 0, 0, 0], "final_time_s": 864000.0, "timing": {"nfev": null, "total_s": null}}}

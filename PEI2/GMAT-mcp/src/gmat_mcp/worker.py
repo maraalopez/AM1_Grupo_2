@@ -539,7 +539,9 @@ class Engine:
                     capture(self.g.GetNestedCommands(command))
 
         capture(self.g.GetCommands())
-        self.g.Initialize()
+        # Las gráficas de la interfaz (GroundTrackPlot, OrbitView, XYPlot...) no se pueden
+        # inicializar con la API: se ignoran (sus equivalentes son plot_results y plot_gbs)
+        self._inicializar(solo_graficas=True)
         status = self.g.Execute()
         # On normal native failure GMAT may retain partial runtime objects.
         self.runtime_revision = self.revision
@@ -557,6 +559,40 @@ class Engine:
             "solver_results": self.solver_results(),
         }
 
+
+    GRAFICAS_GUI = {"OrbitView", "GroundTrackPlot", "GroundTrack", "XYPlot", "Enhanced3DView",
+                    "OpenGLPlot", "DynamicDataDisplay", "OpenFramesInterface", "OwnedPlot"}
+
+    def _inicializar(self, solo_graficas=True):
+        """g.Initialize() tolerando SOLO los objetos que la API no puede inicializar.
+
+        GMAT lanza «The following objects were not initialized: ...» si el script tiene
+        gráficas de la interfaz; el resto de objetos sí queda inicializado. Con
+        solo_graficas=True solo se toleran las gráficas (un ReportFile o un EphemerisFile
+        que falle sigue siendo un error); con False, cualquier Subscriber.
+        """
+        try:
+            self.g.Initialize()
+        except Exception as exc:
+            texto = str(exc)
+            no_iniciados = [linea.strip() for linea in texto.splitlines()[1:] if linea.strip()]
+            tolerables = set()
+            for nombre in no_iniciados:
+                obj = self.g.GetObject(nombre)
+                try:
+                    if obj is None:
+                        continue
+                    es_salida = any(obj.IsOfType(t) for t in ("ReportFile", "EphemerisFile",
+                                                               "TextEphemFile"))
+                    es_grafica = obj.GetTypeName() in self.GRAFICAS_GUI or (
+                        obj.IsOfType("Subscriber") and not es_salida)
+                    if es_grafica if solo_graficas else obj.IsOfType("Subscriber"):
+                        tolerables.add(nombre)
+                except Exception:
+                    pass
+            if "were not initialized" not in texto or not no_iniciados \
+                    or set(no_iniciados) - tolerables:
+                raise
 
     # ------------------------------------------------------------------
     # Integrador propio (GBS) con la física de GMAT
@@ -671,25 +707,7 @@ class Engine:
         psm.BuildState()
         fm.SetPropStateManager(psm)
         fm.SetState(psm.GetState())
-        try:
-            self.g.Initialize()
-        except Exception as exc:
-            # Los objetos de gráficas de la interfaz (GroundTrackPlot, OrbitView...)
-            # no se pueden inicializar con la API: GMAT avisa pero el resto sí queda
-            # inicializado. Cualquier otro fallo se vuelve a lanzar.
-            texto = str(exc)
-            no_iniciados = [linea.strip() for linea in texto.splitlines()[1:] if linea.strip()]
-            graficas = set()
-            for nombre in no_iniciados:
-                obj = self.g.GetObject(nombre)
-                try:
-                    if obj is not None and obj.IsOfType("Subscriber"):
-                        graficas.add(nombre)          # gráficas e informes: no afectan a f
-                except Exception:
-                    pass
-            if "were not initialized" not in texto or not no_iniciados \
-                    or set(no_iniciados) - graficas:
-                raise
+        self._inicializar(solo_graficas=False)   # aquí da igual cualquier Subscriber: no afectan a f
         fm.BuildModelFromMap()
         fm.UpdateInitialData()
         self._custom_refs = (sat, fm, psm)      # que no se liberen mientras se usan

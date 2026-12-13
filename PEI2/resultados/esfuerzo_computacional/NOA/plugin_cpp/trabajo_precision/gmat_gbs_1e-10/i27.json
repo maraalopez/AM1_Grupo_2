@@ -1,0 +1,38 @@
+{
+ "caso_id": "i27",
+ "caso": {
+  "inc": 27.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "grado": 50,
+  "dias": 10.0,
+  "epoca": "24 Apr 1972 22:00:00.000 UTC"
+ },
+ "config": {
+  "integrador": "Nuestro GBS en C++ (plugin de GMAT)",
+  "rtol": 1e-10,
+  "atol": 1e-10,
+  "opciones": {}
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   72.74479059458827,
+   1201.19060362468,
+   1400.715466296184,
+   -1.62262773651986,
+   0.0976237619872562,
+   -0.009152411481223144
+  ],
+  "final_time_s": 864000.0000001572,
+  "timing": {
+   "nfev": null,
+   "total_s": 5.574
+  }
+ }
+}
