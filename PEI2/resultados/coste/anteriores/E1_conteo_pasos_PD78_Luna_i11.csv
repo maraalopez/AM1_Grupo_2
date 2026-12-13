@@ -1,0 +1,2 @@
+experimento,integrador,variante,tolerancia,grado,orbita,dias_simulados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,error_posicion_m,notas
+E1,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i11,1,15509,0.853312,,,"1193 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT); mismo numero de pasos en pasos_stk.e y pasos_oem.oem; sin error (no hubo referencia)"

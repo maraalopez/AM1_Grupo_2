@@ -1,0 +1,11 @@
+experimento,integrador,variante,tolerancia,grado,orbita,dias_simulados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,error_posicion_m,notas
+E2,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i11,12.105960065556888,197704,5.836567,,,"15208 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E2,GBS,(datos del grupo),,50,Luna_i11,12.105960065556888,261044,19,,,"valores aportados por el usuario en el chat, no medidos aqui; tolerancia no indicada"
+E2,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i27,120,1931020,72.011541,,,"148540 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E2,GBS,(datos del grupo),,50,Luna_i27,120,2549823,144,,,"valores aportados por el usuario en el chat, no medidos aqui; tolerancia no indicada"
+E2,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i40,34.64624130560986,564512,18.755254,,,"43424 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E2,GBS,(datos del grupo),,50,Luna_i40,34.64624130560986,739293,44,,,"valores aportados por el usuario en el chat, no medidos aqui; tolerancia no indicada"
+E2,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i50,120,1929460,68.749932,,,"148420 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E2,GBS,(datos del grupo),,50,Luna_i50,120,2530887,147,,,"valores aportados por el usuario en el chat, no medidos aqui; tolerancia no indicada"
+E2,PD78,PrinceDormand78 GMAT,1e-10,50,Luna_i76,120,1959334,71.590661,,,"150718 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E2,GBS,(datos del grupo),,50,Luna_i76,120,2574648,159,,,"valores aportados por el usuario en el chat, no medidos aqui; tolerancia no indicada"

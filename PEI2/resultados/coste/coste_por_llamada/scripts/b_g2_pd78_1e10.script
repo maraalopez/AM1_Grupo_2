@@ -1,0 +1,77 @@
+% Coste por llamada: PD78 en Luna_i40, 1 dia, Luna 2x2, sin Tierra ni Sol, Accuracy = 1e-10
+% Solo caracteres ASCII.
+
+Create Spacecraft Sat;
+Sat.DateFormat = A1ModJulian;
+Sat.Epoch = '11432.416782805343';
+Sat.CoordinateSystem = LunaMJ2000Eq;
+Sat.DisplayStateType = Cartesian;
+Sat.X = 1832.7867835414945;
+Sat.Y = 114.53063596657739;
+Sat.Z = 0;
+Sat.VX = -0.04675982736508319;
+Sat.VY = 0.74827833506850905;
+Sat.VZ = 1.4527267506041173;
+Sat.DryMass = 850;
+Sat.Cd = 2.2000000000000002;
+Sat.Cr = 1.8;
+Sat.DragArea = 15;
+Sat.SRPArea = 1;
+Sat.Id = 'SatId';
+Sat.Attitude = CoordinateSystemFixed;
+Sat.AttitudeCoordinateSystem = EarthMJ2000Eq;
+
+Create ForceModel FM;
+FM.CentralBody = Luna;
+FM.PrimaryBodies = {Luna};
+FM.Drag = None;
+FM.SRP = Off;
+FM.RelativisticCorrection = Off;
+FM.ErrorControl = RSSStep;
+FM.GravityField.Luna.Degree = 2;
+FM.GravityField.Luna.Order = 2;
+FM.GravityField.Luna.StmLimit = 100;
+FM.GravityField.Luna.PotentialFile = 'LP165P.cof';
+FM.GravityField.Luna.TideModel = 'None';
+
+Create Propagator Prop;
+Prop.FM = FM;
+Prop.Type = PrinceDormand78;
+Prop.InitialStepSize = 60;
+Prop.Accuracy = 1e-10;
+Prop.MinStep = 0.001;
+Prop.MaxStep = 600;
+Prop.MaxStepAttempts = 50;
+Prop.StopIfAccuracyIsViolated = true;
+
+Create CoordinateSystem LunaMJ2000Eq;
+LunaMJ2000Eq.Origin = Luna;
+LunaMJ2000Eq.Axes = MJ2000Eq;
+Create CoordinateSystem LunaEcuador;
+LunaEcuador.Origin = Luna;
+LunaEcuador.Axes = Equator;
+Create CoordinateSystem LunaFija;
+LunaFija.Origin = Luna;
+LunaFija.Axes = BodyFixed;
+Create CoordinateSystem LunaFixed;
+LunaFixed.Origin = Luna;
+LunaFixed.Axes = BodyFixed;
+
+% Un renglon por paso del integrador
+Create ReportFile Pasos;
+Pasos.Filename = 'pasos_b_g2_pd78_1e10.txt';
+Pasos.Add = {Sat.ElapsedSecs};
+Pasos.WriteHeaders = false;
+Pasos.Precision = 16;
+Pasos.FixedWidth = true;
+Pasos.ColumnWidth = 23;
+
+% Estado final en una sola linea (solo con el comando Report)
+Create ReportFile Final;
+Final.Filename = 'final_b_g2_pd78_1e10.txt';
+Final.WriteHeaders = false;
+Final.Precision = 16;
+
+BeginMissionSequence;
+Propagate Prop(Sat) {Sat.ElapsedSecs = 86400};
+Report Final Sat.LunaMJ2000Eq.X Sat.LunaMJ2000Eq.Y Sat.LunaMJ2000Eq.Z Sat.LunaMJ2000Eq.VX Sat.LunaMJ2000Eq.VY Sat.LunaMJ2000Eq.VZ;

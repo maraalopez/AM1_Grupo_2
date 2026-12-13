@@ -1,0 +1,33 @@
+orbita,integrador,tolerancia,vida_util_dias,dif_vs_PD78_1e12_dias,dif_vs_PD78_1e12_min,pasos_aceptados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,us_por_eval_total,us_por_eval_dentro_gmat,notas
+i11,GBS armónica,1e-08,12.1867,+0.080746,+116.275,3761,151859,4.795,3.540,31.58,23.31,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=78
+i11,GBS armónica,1e-09,12.1060,+0.000006,+0.008,4051,205401,6.499,4.807,31.64,23.40,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=50
+i11,GBS armónica,1e-10,12.1060,+0.000004,+0.005,4266,261044,8.191,6.120,31.38,23.45,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=41
+i11,GBS armónica,1e-11,12.1060,+0.000006,+0.008,4834,317272,9.910,7.419,31.24,23.38,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=67
+i11,GBS armónica,1e-12,12.1060,+0.000000,+0.001,5563,375209,11.639,8.712,31.02,23.22,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=55
+i11,GBS Bulirsch,1e-08,12.1059,-0.000019,-0.027,3395,173584,5.304,3.991,30.56,22.99,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=37
+i11,GBS Bulirsch,1e-09,12.1060,+0.000002,+0.002,3213,255361,7.659,5.885,29.99,23.04,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=50
+i11,GBS Bulirsch,1e-10,12.1060,+0.000001,+0.002,3532,325674,9.790,7.567,30.06,23.23,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=85
+i11,GBS Bulirsch,1e-11,12.1060,+0.000003,+0.004,4169,390001,11.511,8.914,29.52,22.86,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=87
+i11,GBS Bulirsch,1e-12,12.1060,+0.000008,+0.012,5011,460781,13.860,10.712,30.08,23.25,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=84
+i11,PD78,1e-07,12.1060,+0.000011,+0.016,6102,79326,2.224,,28.03,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i11,PD78,1e-08,12.1060,-0.000004,-0.006,8106,105378,2.680,,25.43,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i11,PD78,1e-09,12.1060,-0.000000,-0.000,11043,143559,3.334,,23.23,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i11,PD78,1e-10,12.1060,-0.000000,-0.000,15307,198991,4.397,,22.10,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i11,PD78,1e-11,12.1060,-0.000000,-0.000,21250,276250,5.878,,21.28,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i11,PD78,1e-12,12.1060,+0.000000,+0.000,29538,383994,8.162,,21.26,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,GBS armónica,1e-08,34.6462,+0.000010,+0.014,10562,431164,13.677,10.096,31.72,23.42,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=133
+i40,GBS armónica,1e-09,34.6462,+0.000006,+0.009,11738,577894,18.213,13.531,31.52,23.41,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=66
+i40,GBS armónica,1e-10,34.6462,+0.000002,+0.003,12311,739443,23.416,17.459,31.67,23.61,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=112
+i40,GBS armónica,1e-11,34.6462,+0.000000,+0.000,13840,901994,27.924,20.902,30.96,23.17,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=187
+i40,GBS armónica,1e-12,34.6462,+0.000001,+0.001,16259,1068693,32.850,24.584,30.74,23.00,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=183
+i40,GBS Bulirsch,1e-08,34.6463,+0.000013,+0.018,9337,506643,15.419,11.661,30.43,23.02,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=97
+i40,GBS Bulirsch,1e-09,34.6462,+0.000005,+0.007,9105,736752,22.033,16.941,29.91,22.99,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=184
+i40,GBS Bulirsch,1e-10,34.6462,+0.000006,+0.009,10311,921743,27.573,21.299,29.91,23.11,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=257
+i40,GBS Bulirsch,1e-11,34.6462,+0.000005,+0.008,12049,1108169,32.888,25.436,29.68,22.95,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=271
+i40,GBS Bulirsch,1e-12,34.6462,+0.000004,+0.006,14144,1320432,39.337,30.434,29.79,23.05,propagate_custom con stop_radius_km=1738.2 (eventos.py); rechazados=282
+i40,PD78,1e-07,34.6462,-0.000009,-0.012,17385,226005,5.840,,25.84,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,PD78,1e-08,34.6462,-0.000001,-0.001,23102,300326,6.982,,23.25,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,PD78,1e-09,34.6462,-0.000000,-0.000,31507,409591,9.176,,22.40,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,PD78,1e-10,34.6462,-0.000000,-0.000,43745,568685,12.278,,21.59,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,PD78,1e-11,34.6462,-0.000000,-0.000,60790,790270,16.576,,20.98,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo
+i40,PD78,1e-12,34.6462,+0.000000,+0.000,84428,1097564,22.622,,20.61,,run_mission; n_fev = pasos x 13 (cota inferior); tiempo del run completo

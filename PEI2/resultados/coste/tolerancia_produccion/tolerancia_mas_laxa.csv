@@ -1,0 +1,13 @@
+criterio,orbita,integrador,tolerancia_mas_laxa,dif_min,n_fev,tiempo_s,cociente_nfev_GBS/PD78,cociente_tiempo_GBS/PD78
+0.1 d,i11,GBS armónica,1e-08,+116.275,151859,4.80,1.91,2.16
+0.1 d,i11,GBS Bulirsch,1e-08,-0.027,173584,5.30,2.19,2.39
+0.1 d,i11,PD78,1e-07,+0.016,79326,2.22,,
+0.1 d,i40,GBS armónica,1e-08,+0.014,431164,13.68,1.91,2.34
+0.1 d,i40,GBS Bulirsch,1e-08,+0.018,506643,15.42,2.24,2.64
+0.1 d,i40,PD78,1e-07,-0.012,226005,5.84,,
+1 min,i11,GBS armónica,1e-09,+0.008,205401,6.50,2.59,2.92
+1 min,i11,GBS Bulirsch,1e-08,-0.027,173584,5.30,2.19,2.39
+1 min,i11,PD78,1e-07,+0.016,79326,2.22,,
+1 min,i40,GBS armónica,1e-08,+0.014,431164,13.68,1.91,2.34
+1 min,i40,GBS Bulirsch,1e-08,+0.018,506643,15.42,2.24,2.64
+1 min,i40,PD78,1e-07,-0.012,226005,5.84,,

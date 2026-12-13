@@ -1,0 +1,89 @@
+orbita,grado,integrador,tolerancia,pasos_aceptados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,us_por_eval_total,us_por_eval_dentro_gmat,error_10dias_m,notas
+i40,10,GBS armónica,1e-08,983,56864,1.115,0.679,19.61,11.94,14.66,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,GBS armónica,1e-10,1150,83321,1.647,1.008,19.77,12.10,0.004631,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,GBS armónica,1e-12,1562,114267,2.348,1.436,20.55,12.57,0.0002011,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,GBS Bulirsch,1e-08,903,66936,1.261,0.796,18.83,11.89,2.717,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,GBS Bulirsch,1e-10,983,102416,1.908,1.230,18.63,12.01,0.001517,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,GBS Bulirsch,1e-12,1380,142141,2.619,1.689,18.43,11.88,2.558e-05,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,10,PD78,1e-06,1467,19071,0.313,,16.42,8.10,1.094e+04,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,10,PD78,1e-08,2735,35555,0.458,,12.89,8.10,65.06,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,10,PD78,1e-10,4937,64181,0.678,,10.57,8.10,0.2735,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,10,PD78,1e-12,9546,124098,1.167,,9.40,8.10,0.0001463,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,10,PD78,1e-13,13268,172484,1.560,,9.05,8.10,0.0003281,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,20,GBS armónica,1e-08,1510,82985,1.750,1.110,21.09,13.37,67.59,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,GBS armónica,1e-10,1835,124220,2.605,1.668,20.97,13.42,0.09046,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,GBS armónica,1e-12,2444,172655,3.618,2.317,20.96,13.42,0.001309,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,GBS Bulirsch,1e-08,1160,103825,2.067,1.379,19.91,13.28,0.08334,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,GBS Bulirsch,1e-10,1555,152532,3.036,2.039,19.90,13.37,0.01929,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,GBS Bulirsch,1e-12,2220,212981,4.206,2.819,19.75,13.23,0.0001912,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,20,PD78,1e-06,2265,29445,0.454,,15.42,9.15,557.3,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,20,PD78,1e-08,4140,53820,0.860,,15.98,9.15,1.426,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,20,PD78,1e-10,7472,97136,1.114,,11.47,9.15,0.0148,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,20,PD78,1e-12,14457,187941,1.961,,10.43,9.15,0.0005788,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,20,PD78,1e-13,20094,261222,2.656,,10.17,9.15,0.0001239,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,30,GBS armónica,1e-08,2275,97734,2.383,1.579,24.38,16.15,93.25,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,GBS armónica,1e-10,2634,156601,3.732,2.502,23.83,15.98,0.0993,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,GBS armónica,1e-12,3459,222982,5.537,3.722,24.83,16.69,0.00144,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,GBS Bulirsch,1e-08,1750,122499,2.832,1.958,23.12,15.99,14.75,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,GBS Bulirsch,1e-10,2126,192447,4.423,3.091,22.98,16.06,0.04225,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,GBS Bulirsch,1e-12,2992,271529,6.135,4.292,22.59,15.81,0.0007481,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,30,PD78,1e-06,3006,39078,0.658,,16.83,12.05,113.9,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,30,PD78,1e-08,4928,64064,0.951,,14.84,12.05,3.467,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,30,PD78,1e-10,9501,123513,1.679,,13.60,12.05,0.004486,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,30,PD78,1e-12,18380,238940,3.037,,12.71,12.05,0.0007512,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,30,PD78,1e-13,25546,332098,4.199,,12.64,12.05,0.0004619,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,50,GBS armónica,1e-08,3168,120745,6.002,4.410,49.71,36.52,29.92,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,GBS armónica,1e-10,3512,212623,9.269,6.930,43.60,32.59,0.8679,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,GBS armónica,1e-12,4503,306610,14.752,10.999,48.11,35.87,0.002058,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,GBS Bulirsch,1e-08,2573,149398,7.877,5.944,52.72,39.79,39.68,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,GBS Bulirsch,1e-10,2886,264903,12.692,9.786,47.91,36.94,0.005438,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,GBS Bulirsch,1e-12,4097,377202,19.676,15.126,52.16,40.10,7.603e-05,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i40,50,PD78,1e-06,3943,51259,2.035,,39.70,26.36,334.2,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,50,PD78,1e-08,6535,84955,2.681,,31.56,26.36,13.87,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,50,PD78,1e-10,12440,161720,4.707,,29.11,26.36,0.009726,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,50,PD78,1e-12,24082,313066,8.918,,28.49,26.36,0.0007431,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i40,50,PD78,1e-13,33477,435201,11.982,,27.53,26.36,0.0008793,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,10,GBS armónica,1e-08,991,56988,1.156,0.700,20.29,12.29,6.488,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,GBS armónica,1e-10,1139,83276,1.652,1.008,19.83,12.10,0.0005012,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,GBS armónica,1e-12,1567,114506,2.303,1.403,20.11,12.25,3.311e-05,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,GBS Bulirsch,1e-08,1220,59981,1.186,0.726,19.77,12.11,119.6,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,GBS Bulirsch,1e-10,975,102584,1.937,1.248,18.88,12.17,0.01025,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,GBS Bulirsch,1e-12,1354,142323,2.702,1.736,18.99,12.20,9.367e-05,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,10,PD78,1e-06,1461,18993,0.320,,16.85,8.19,1.092e+04,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,10,PD78,1e-08,2755,35815,0.469,,13.09,8.19,53.08,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,10,PD78,1e-10,4968,64584,0.694,,10.74,8.19,0.2215,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,10,PD78,1e-12,9605,124865,1.188,,9.51,8.19,0.000285,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,10,PD78,1e-13,13349,173537,1.591,,9.17,8.19,0.0002956,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,20,GBS armónica,1e-08,1517,83442,1.879,1.189,22.51,14.25,5.616,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,GBS armónica,1e-10,1812,124559,2.732,1.738,21.93,13.96,0.102,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,GBS armónica,1e-12,2437,173528,3.761,2.395,21.67,13.80,0.0007903,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,GBS Bulirsch,1e-08,1162,104643,2.240,1.491,21.41,14.25,9.005,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,GBS Bulirsch,1e-10,1600,151489,3.104,2.073,20.49,13.69,0.01605,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,GBS Bulirsch,1e-12,2232,214625,4.428,2.957,20.63,13.78,2.044e-05,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,20,PD78,1e-06,2281,29653,0.485,,16.35,9.47,298.2,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,20,PD78,1e-08,4143,53859,0.798,,14.81,9.47,1.973,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,20,PD78,1e-10,7525,97825,1.117,,11.42,9.47,0.008127,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,20,PD78,1e-12,14556,189228,2.017,,10.66,9.47,0.0008102,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,20,PD78,1e-13,20235,263055,2.728,,10.37,9.47,0.0002981,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,30,GBS armónica,1e-08,2142,101865,2.486,1.665,24.40,16.35,82.65,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,GBS armónica,1e-10,2445,161346,3.818,2.582,23.66,16.00,0.06375,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,GBS armónica,1e-12,3486,226637,5.423,3.662,23.93,16.16,0.002548,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,GBS Bulirsch,1e-08,1600,130217,3.001,2.097,23.05,16.10,8.22,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,GBS Bulirsch,1e-10,2255,194992,4.444,3.110,22.79,15.95,0.1156,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,GBS Bulirsch,1e-12,3060,276661,6.315,4.432,22.83,16.02,0.0002303,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,30,PD78,1e-06,3105,40365,0.746,,18.48,11.84,2599,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,30,PD78,1e-08,5060,65780,0.964,,14.65,11.84,5.383,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,30,PD78,1e-10,9757,126841,1.709,,13.48,11.84,0.002831,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,30,PD78,1e-12,18872,245336,3.140,,12.80,11.84,0.0006649,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,30,PD78,1e-13,26228,340964,4.263,,12.50,11.84,0.0008386,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,50,GBS armónica,1e-08,3123,119774,5.853,4.332,48.86,36.16,2.292,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,GBS armónica,1e-10,3424,213651,9.975,7.489,46.69,35.05,0.4536,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,GBS armónica,1e-12,4524,306647,13.140,9.892,42.85,32.26,0.002419,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,GBS Bulirsch,1e-08,2789,139122,5.637,4.259,40.52,30.62,11.08,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,GBS Bulirsch,1e-10,2890,263987,10.463,8.112,39.64,30.73,0.2066,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,GBS Bulirsch,1e-12,3921,377890,15.330,11.906,40.57,31.51,0.0003474,propagate_custom (n_fev exacto); rtol = atol = tolerancia
+i27,50,PD78,1e-06,3938,51194,2.083,,40.69,25.84,71.61,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,50,PD78,1e-08,6506,84578,2.678,,31.66,25.84,12.02,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,50,PD78,1e-10,12349,160537,4.775,,29.74,25.84,0.006666,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,50,PD78,1e-12,23886,310518,9.092,,29.28,25.84,0.0001638,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado
+i27,50,PD78,1e-13,33197,431561,11.595,,26.87,25.84,0.0002606,n_fev = pasos x 13 (cota inferior); tiempo = run completo de GMAT; us dentro de GMAT = pendiente del ajuste t = a + b*n_fev de las 5 ejecuciones PD78 de esa orbita y grado

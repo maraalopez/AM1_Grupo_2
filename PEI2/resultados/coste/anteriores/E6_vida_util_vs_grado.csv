@@ -1,0 +1,11 @@
+experimento,integrador,variante,tolerancia,grado,orbita,dias_simulados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,error_posicion_m,notas
+E6,GBS,bulirsch,1e-10,10,Luna_i11,12.515655889091915,121793,3.67032,2.30611,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 12.515656 d"
+E6,GBS,bulirsch,1e-10,20,Luna_i11,12.105687797963757,187727,5.33081,3.5605,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 12.105688 d"
+E6,GBS,bulirsch,1e-10,30,Luna_i11,11.613870920026683,239916,7.62348,5.34782,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 11.613871 d"
+E6,GBS,bulirsch,1e-10,50,Luna_i11,12.10595798183529,325680,13.868,10.7136,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 12.105958 d"
+E6,GBS,bulirsch,1e-10,10,Luna_i40,34.64617003740948,351331,9.20521,5.87237,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 34.646170 d"
+E6,GBS,bulirsch,1e-10,20,Luna_i40,33.33763464985389,510128,14.4002,9.5979,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 33.337635 d"
+E6,GBS,bulirsch,1e-10,30,Luna_i40,34.07486597523113,663492,20.9025,14.5989,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 34.074866 d"
+E6,GBS,bulirsch,1e-10,50,Luna_i40,34.6462448794585,921654,39.2425,30.3965,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 60 d; vida util 34.646245 d"
+E6,GBS,bulirsch,1e-10,10,Luna_i27,120,1194929,30.9768,19.9004,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 120 d; no choca"
+E6,GBS,bulirsch,1e-10,20,Luna_i27,120,1823607,51.4118,34.3036,,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); parada por choque 1738.2 km, horizonte 120 d; no choca"

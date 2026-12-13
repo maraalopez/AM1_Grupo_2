@@ -1,0 +1,13 @@
+experimento,integrador,variante,tolerancia,grado,orbita,dias_simulados,n_fev,tiempo_total_s,tiempo_dentro_gmat_s,error_posicion_m,notas
+E5,GBS,armonica (gbs por defecto),1e-13,10,Luna_i40,10,137079,4.01616,2.4429,0.0,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); REFERENCIA grado 10"
+E5,GBS,armonica (gbs por defecto),1e-08,10,Luna_i40,10,56864,1.86646,1.12253,14.6626,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 4; k medio 7.04"
+E5,GBS,armonica (gbs por defecto),1e-10,10,Luna_i40,10,83321,3.14829,1.89361,0.00499795,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 5; k medio 7.95"
+E5,GBS,armonica (gbs por defecto),1e-12,10,Luna_i40,10,114267,2.79215,1.69934,0.000567966,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 4; k medio 8.00"
+E5,GBS,bulirsch,1e-08,10,Luna_i40,10,66936,1.56787,0.988017,2.71779,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 5; k medio 7.02"
+E5,GBS,bulirsch,1e-10,10,Luna_i40,10,102416,2.31619,1.48472,0.00115018,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 3; k medio 7.96"
+E5,GBS,bulirsch,1e-12,10,Luna_i40,10,142141,4.16,2.65543,0.000392296,"propagate_custom (timing.nfev, timing.total_s, timing.inside_gmat_s); rechazados 3; k medio 7.93"
+E5,PD78,PrinceDormand78 GMAT,1e-06,10,Luna_i40,10,19071,0.463608,,10941.3,"1467 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E5,PD78,PrinceDormand78 GMAT,1e-08,10,Luna_i40,10,35555,0.672463,,65.057,"2735 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E5,PD78,PrinceDormand78 GMAT,1e-10,10,Luna_i40,10,64181,0.977969,,0.273087,"4937 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E5,PD78,PrinceDormand78 GMAT,1e-12,10,Luna_i40,10,124098,1.728374,,0.00022053,"9546 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT)"
+E5,PD78,PrinceDormand78 GMAT,1e-13,10,Luna_i40,10,172484,2.613291,,0.000694918,"13268 pasos; nfev = pasos x 13 (cota inferior, sin rechazos); tiempo = finished_at - started_at (incluye arranque de GMAT); comprobacion de la referencia"

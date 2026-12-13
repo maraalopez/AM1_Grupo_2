@@ -1,0 +1,13 @@
+orbita,objetivo,GBS,n_fev_GBS,extrapolado_nfev,tiempo_GBS_s,extrapolado_t,n_fev_PD78,tiempo_PD78_s,cociente_nfev_GBS/PD78,cociente_tiempo_GBS/PD78
+i40,1 cm,GBS armónica,278619,,13.06,,161323,4.7,1.73,2.78
+i40,1 cm,GBS Bulirsch,254715,,12.28,,161323,4.7,1.58,2.62
+i40,1 mm,GBS armónica,320312,*,15.59,*,290076,8.28,1.1,1.88
+i40,1 mm,GBS Bulirsch,304760,,15.1,,290076,8.28,1.05,1.82
+i27,1 cm,GBS armónica,278023,,12.19,,155068,4.63,1.79,2.63
+i27,1 cm,GBS Bulirsch,312919,,12.54,,155068,4.63,2.02,2.71
+i27,1 mm,GBS armónica,325928,*,13.76,*,225026,6.64,1.45,2.07
+i27,1 mm,GBS Bulirsch,356111,,14.39,,225026,6.64,1.58,2.17
+i76,1 cm,GBS armónica,265177,,10.68,,154366,4.56,1.72,2.34
+i76,1 cm,GBS Bulirsch,304191,,12.0,,154366,4.56,1.97,2.63
+i76,1 mm,GBS armónica,308296,,12.87,,290929,8.09,1.06,1.59
+i76,1 mm,GBS Bulirsch,352482,,13.87,,290929,8.09,1.21,1.71
