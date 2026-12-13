@@ -1,0 +1,38 @@
+{
+ "caso_id": "i27",
+ "caso": {
+  "inc": 27.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "grado": 50,
+  "dias": 10.0,
+  "epoca": "24 Apr 1972 22:00:00.000 UTC"
+ },
+ "config": {
+  "integrador": "GMAT PrinceDormand78 (C++)",
+  "rtol": 1e-11,
+  "atol": 1e-11,
+  "opciones": {}
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   72.74481776618632,
+   1201.190602021816,
+   1400.715466507303,
+   -1.622627735541258,
+   0.09762377755492718,
+   -0.009152393310745743
+  ],
+  "final_time_s": 863999.9999998428,
+  "timing": {
+   "nfev": null,
+   "total_s": 5.38
+  }
+ }
+}

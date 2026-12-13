@@ -1,0 +1,53 @@
+%----------------------------------------------------------------------------
+% Pruebas del plugin GBS en C++ (Noa, 9-dic-2026). Diagnostico de Accuracy = 1e-13 con GBS: 1 dia, una linea por paso aceptado.
+% Orbita de 100 km, e = 0.001, i = 40 deg (ecuador lunar), RAAN = AOP = TA = 0,
+% epoca 24 Apr 1972 22:00 UTC. LP165P 50x50 + Tierra y Sol. Solo ASCII.
+%----------------------------------------------------------------------------
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+Create CoordinateSystem LunaEcuador;
+GMAT LunaEcuador.Origin = Luna;
+GMAT LunaEcuador.Axes = Equator;
+Create ForceModel FM;
+GMAT FM.CentralBody = Luna;
+GMAT FM.PrimaryBodies = {Luna};
+GMAT FM.PointMasses = {Earth, Sun};
+GMAT FM.SRP = Off;
+GMAT FM.ErrorControl = RSSStep;
+GMAT FM.GravityField.Luna.Degree = 50;
+GMAT FM.GravityField.Luna.Order = 50;
+GMAT FM.GravityField.Luna.PotentialFile = 'LP165P.cof';
+
+Create Spacecraft S0;
+GMAT S0.DateFormat = UTCGregorian;
+GMAT S0.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT S0.CoordinateSystem = LunaEcuador;
+GMAT S0.DisplayStateType = Keplerian;
+GMAT S0.SMA = 1838.2;
+GMAT S0.ECC = 0.001;
+GMAT S0.INC = 40;
+GMAT S0.RAAN = 0;
+GMAT S0.AOP = 0;
+GMAT S0.TA = 0;
+Create Propagator P0;
+GMAT P0.FM = FM;
+GMAT P0.Type = GBS;
+GMAT P0.InitialStepSize = 60;
+GMAT P0.Accuracy = 1e-13;
+GMAT P0.MinStep = 0.001;
+GMAT P0.MaxStep = 2700;
+GMAT P0.MaxStepAttempts = 50;
+Create ReportFile L0;
+GMAT L0.Filename = 'C:/Users/noabe/OneDrive/Escritorio/Master/Cuatri 1/AM I/NEW Github/AM1_Grupo_2/PEI2/resultados/esfuerzo_computacional/NOA/plugin_cpp/diag_1e-13_pasos.txt';
+GMAT L0.Add = {S0.ElapsedSecs};
+GMAT L0.Precision = 16;
+GMAT L0.WriteHeaders = false;
+Create ReportFile R0;
+GMAT R0.Filename = 'C:/Users/noabe/OneDrive/Escritorio/Master/Cuatri 1/AM I/NEW Github/AM1_Grupo_2/PEI2/resultados/esfuerzo_computacional/NOA/plugin_cpp/diag_1e-13_final.txt';
+GMAT R0.Precision = 16;
+GMAT R0.WriteHeaders = false;
+
+BeginMissionSequence;
+Propagate P0(S0) {S0.ElapsedSecs = 86400};
+Report R0 S0.ElapsedSecs S0.LunaMJ2000Eq.X S0.LunaMJ2000Eq.Y S0.LunaMJ2000Eq.Z S0.LunaMJ2000Eq.VX S0.LunaMJ2000Eq.VY S0.LunaMJ2000Eq.VZ;
