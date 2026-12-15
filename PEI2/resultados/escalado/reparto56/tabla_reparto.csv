@@ -1,0 +1,4 @@
+estrategia,t_total_s,ocioso_total_s,ocioso_s0,ocioso_s1,ocioso_s2,ocioso_s3,ocioso_s4,ocioso_s5,ocioso_s6,ocioso_s7,eficiencia,carga_total_s,cota_inferior_s
+fijo,525.77,239.64,88.16,104.31,13.37,26.01,5.06,0.00,1.71,1.02,0.943,3966.50,495.81
+dinamico,527.99,165.47,58.18,0.00,1.77,56.51,10.68,14.85,8.79,14.70,0.961,4058.45,507.31
+largas,514.62,103.36,4.48,21.61,5.66,22.75,23.06,24.17,0.00,1.62,0.975,4013.63,501.70
