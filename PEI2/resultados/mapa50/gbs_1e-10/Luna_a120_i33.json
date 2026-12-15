@@ -1,0 +1,102 @@
+{
+ "caso_id": "Luna_a120_i33",
+ "caso": {
+  "caso_id": "Luna_a120_i33",
+  "script": "Luna_a120_i33.script",
+  "inc": 33.0,
+  "alt": 120.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "ta": 0.0,
+  "epoca": "24 Apr 1972 22:00:00.000",
+  "grado": 50,
+  "horizonte_dias": 120,
+  "estado_LunaMJ2000Eq": [
+   1852.727886615612,
+   115.776753211343,
+   0.0,
+   -0.05714312023180512,
+   0.9144379112828808,
+   1.343241287015919
+  ]
+ },
+ "config": {
+  "integrador": "gbs",
+  "rtol": 1e-10,
+  "atol": 1e-10,
+  "opciones": {},
+  "horizonte_dias": 120,
+  "radio_choque": 1738.2,
+  "efemerides_s": 0.0
+ },
+ "resultado": {
+  "vida_dias": 56.83229692627844,
+  "choco": true
+ },
+ "t_pared_s": 62.52521700000216,
+ "mcp": {
+  "integrator": "gbs",
+  "integrator_file": "C:\\Users\\noabe\\OneDrive\\Escritorio\\Master\\Cuatri 1\\AM I\\NEW Github\\AM1_Grupo_2\\PEI2\\integradores\\gbs.py",
+  "spacecraft": "Sat",
+  "force_model": "FM",
+  "central_body": "Luna",
+  "epoch_utc": "24 Apr 1972 22:00:00.000",
+  "epoch_a1mjd": 11432.41678280534,
+  "frame": "MJ2000Eq centred on Luna (km, km/s)",
+  "duration_s": 10368000.0,
+  "rtol": 1e-10,
+  "atol": 1e-10,
+  "options": {},
+  "initial_state": [
+   1852.727886615612,
+   115.77675321134302,
+   0.0,
+   -0.05714312023180512,
+   0.9144379112828808,
+   1.343241287015919
+  ],
+  "final_state": [
+   -1565.1382419213223,
+   701.4805329789478,
+   -282.1270990397545,
+   -0.27603503721750955,
+   -1.147705147741478,
+   -1.268719728398513
+  ],
+  "final_time_s": 4910310.454430457,
+  "steps": 19530,
+  "stats": {
+   "version": "gbs (= v4: base + M1 + R + M2 + M3)",
+   "secuencia": "armonica",
+   "nfev": 1141938,
+   "n_aceptados": 19530,
+   "n_rechazados": 226,
+   "k_medio": 7.008960573476703,
+   "h_min": 110.25349255301077,
+   "h_max": 391.5541477554346,
+   "parada": true,
+   "t_parada": 4910310.454430457
+  },
+  "timing": {
+   "nfev": 1141938,
+   "total_s": 60.83709839999938,
+   "inside_gmat_s": 45.513306799402926,
+   "integrator_s": 15.32379160059645,
+   "fraction_inside_gmat": 0.7481176452590874
+  },
+  "derivative_method": "rvector",
+  "stop": {
+   "radius_km": 1738.2,
+   "stopped": true,
+   "lifetime_s": 4910310.454430457,
+   "lifetime_days": 56.83229692627844
+  },
+  "output_dir": "C:\\Users\\noabe\\AppData\\Local\\gmat-mcp\\sessions\\c51a67e74b424478855c18ae61429e97\\custom\\5b328ad8de7644fdb133640280b294f7",
+  "session_id": "c51a67e74b424478855c18ae61429e97",
+  "generation": 100
+ },
+ "sesion": 2,
+ "t_inicio_s": 10517.4993202,
+ "t_fin_s": 10580.024537200003
+}
