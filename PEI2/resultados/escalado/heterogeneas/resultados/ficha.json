@@ -1,0 +1,31 @@
+{
+ "fecha": "2026-12-14T10:35:22",
+ "equipo": "LAPTOP-JDE10NTT",
+ "sistema": "Windows-11-10.0.26300-SP0",
+ "procesador": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+ "cpu_logicas": 8,
+ "python": "3.12.5",
+ "tol": 1e-10,
+ "sesiones": [
+  1,
+  2,
+  4,
+  6,
+  8,
+  12
+ ],
+ "rep": 1,
+ "modos": [
+  "hom",
+  "het"
+ ],
+ "largas": false,
+ "hom": {
+  "dias": 5.0,
+  "parada": null
+ },
+ "het": {
+  "dias": 40.0,
+  "parada": 1738.2
+ }
+}
