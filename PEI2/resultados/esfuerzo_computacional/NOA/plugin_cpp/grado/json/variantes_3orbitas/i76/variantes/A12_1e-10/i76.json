@@ -1,0 +1,34 @@
+{
+ "caso_id": "i76",
+ "caso": {
+  "inc": 76.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "grado": 50,
+  "dias": 10.0
+ },
+ "config": {
+  "integrador": "A12 · armónica hasta 12 mallas",
+  "rtol": 1e-10,
+  "atol": 1e-10
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   718.2545415577824,
+   -207.4788049667901,
+   1680.3516098195616,
+   -1.511646962396195,
+   -0.1221795398014725,
+   0.6025755579926988
+  ],
+  "final_time_s": 864000.0,
+  "timing": {
+   "nfev": 217577,
+   "total_s": 9.307
+  }
+ }
+}

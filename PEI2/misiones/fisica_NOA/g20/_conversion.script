@@ -1,0 +1,47 @@
+% Conversion de orbitas: ecuador lunar -> LunaMJ2000Eq (la hace GMAT)
+Create CoordinateSystem LunaMJ2000Eq;
+GMAT LunaMJ2000Eq.Origin = Luna;
+GMAT LunaMJ2000Eq.Axes = MJ2000Eq;
+
+Create CoordinateSystem LunaEcuador;
+GMAT LunaEcuador.Origin = Luna;
+GMAT LunaEcuador.Axes = Equator;
+
+Create CoordinateSystem LunaFija;
+GMAT LunaFija.Origin = Luna;
+GMAT LunaFija.Axes = BodyFixed;
+Create Spacecraft S0;
+GMAT S0.DateFormat = UTCGregorian;
+GMAT S0.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT S0.CoordinateSystem = LunaEcuador;
+GMAT S0.DisplayStateType = Keplerian;
+GMAT S0.SMA = 1838.2;
+GMAT S0.ECC = 0.001;
+GMAT S0.INC = 27.0;
+GMAT S0.RAAN = 0.0;
+GMAT S0.AOP = 0.0;
+GMAT S0.TA = 0.0;
+Create Spacecraft S1;
+GMAT S1.DateFormat = UTCGregorian;
+GMAT S1.Epoch = '24 Apr 1972 22:00:00.000';
+GMAT S1.CoordinateSystem = LunaEcuador;
+GMAT S1.DisplayStateType = Keplerian;
+GMAT S1.SMA = 1838.2;
+GMAT S1.ECC = 0.001;
+GMAT S1.INC = 40.0;
+GMAT S1.RAAN = 0.0;
+GMAT S1.AOP = 0.0;
+GMAT S1.TA = 0.0;
+
+Create ReportFile Conv;
+GMAT Conv.Filename = 'C:/Users/noabe/OneDrive/Escritorio/Master/Cuatri 1/AM I/NEW Github/AM1_Grupo_2/PEI2/misiones/fisica_NOA/g20/_conversion.txt';
+GMAT Conv.Precision = 16;
+GMAT Conv.WriteHeaders = false;
+GMAT Conv.LeftJustify = On;
+GMAT Conv.FixedWidth = false;
+GMAT Conv.Delimiter = ',';
+GMAT Conv.WriteReport = true;
+
+BeginMissionSequence;
+Report Conv S0.LunaMJ2000Eq.X S0.LunaMJ2000Eq.Y S0.LunaMJ2000Eq.Z S0.LunaMJ2000Eq.VX S0.LunaMJ2000Eq.VY S0.LunaMJ2000Eq.VZ S0.LunaEcuador.INC S0.LunaEcuador.RAAN S0.LunaEcuador.AOP;
+Report Conv S1.LunaMJ2000Eq.X S1.LunaMJ2000Eq.Y S1.LunaMJ2000Eq.Z S1.LunaMJ2000Eq.VX S1.LunaMJ2000Eq.VY S1.LunaMJ2000Eq.VZ S1.LunaEcuador.INC S1.LunaEcuador.RAAN S1.LunaEcuador.AOP;

@@ -413,7 +413,7 @@ def create_server(manager: Manager) -> MCPServer:
     async def plot_barrido(
         carpeta: str,
         kind: Literal["vida", "periapsis", "coste", "tiempos", "speedup", "gantt",
-                      "trabajo_precision", "grado"] = "vida",
+                      "trabajo_precision", "grado", "error_vs_grado"] = "vida",
         referencia: str | None = None,
         output_dir: str | None = None,
     ) -> CallToolResult:
@@ -442,6 +442,12 @@ def create_server(manager: Manager) -> MCPServer:
                  point per tolerance/subfolder. Only orbits that end at the same instant as
                  the reference are compared.
           grado - time per f evaluation against the gravity degree (caso.grado).
+          error_vs_grado - carpeta holds one subfolder g<degree>/ per gravity model, each with
+                 its reference solution in g<degree>/referencia/. For each degree and orbit, the
+                 mean log10 position error of every integrator over the f-evaluation range that
+                 all of them share; then the geometric mean over orbits. One line per integrator
+                 against the degree; each degree is shaded with the colour of the integrator with
+                 the smallest error.
         Files go to <carpeta>/plots/, or to output_dir (absolute or relative to resultados/,
         created if needed) named <carpeta>_<kind>.png/.svg. Does not need a GMAT session.
         """

@@ -24,6 +24,10 @@ Tipos (kind):
     trabajo_precision  error frente a una solución de referencia contra evaluaciones de f,
                        una curva por integrador (cada punto, una tolerancia)
     grado              tiempo por evaluación de f según el grado de la gravedad
+    error_vs_grado     error medio de cada integrador con el mismo número de evaluaciones de f,
+                       según el grado de la gravedad; la carpeta tiene una subcarpeta g<grado>/
+                       por física, y cada una su solución de referencia en g<grado>/referencia/.
+                       Se sombrea en vertical qué integrador es mejor en cada física
 """
 
 from __future__ import annotations
@@ -34,7 +38,8 @@ from pathlib import Path
 from .errors import GmatError
 from .gbs_plots import CUERPOS, elementos
 
-TIPOS = ("vida", "periapsis", "coste", "tiempos", "speedup", "gantt", "trabajo_precision", "grado")
+TIPOS = ("vida", "periapsis", "coste", "tiempos", "speedup", "gantt", "trabajo_precision", "grado",
+         "error_vs_grado")
 
 
 def resolver_carpeta(carpeta: str, base_resultados: Path | None) -> Path:
@@ -431,6 +436,104 @@ def _grado(fig, carpeta: Path) -> dict:
     return {"us_por_evaluacion": salida}
 
 
+
+# -------------------------------------------------------------- error_vs_grado
+def _nombre_corto(d: dict) -> str:
+    config = d.get("config") or {}
+    integrador = str(config.get("integrador", "?"))
+    secuencia = (config.get("opciones") or {}).get("secuencia", "armonica")
+    if "PrinceDormand78" in integrador:
+        return "PD78 (GMAT)"
+    if integrador == "gbs":
+        return {"armonica": "GBS armónica (AC)", "bulirsch": "GBS Bulirsch (BU)"}.get(
+            secuencia, f"GBS {secuencia}")
+    return _etiqueta_integrador(d)
+
+
+def _error_vs_grado(fig, carpeta: Path) -> dict:
+    """Para cada física (subcarpeta g<grado>) y cada órbita: curva error-evaluaciones de cada
+    integrador (un punto por tolerancia), tramo de evaluaciones común a todos, y media del
+    log10 del error en ese tramo. Luego media entre órbitas (media geométrica)."""
+    from numpy import array, interp, linspace, log10, mean
+    from numpy.linalg import norm
+
+    fisicas = sorted((p for p in carpeta.glob("g*") if p.is_dir() and p.name[1:].isdigit()),
+                     key=lambda p: int(p.name[1:]))
+    if not fisicas:
+        raise GmatError("RESULTS_UNAVAILABLE", f"No hay subcarpetas g<grado> en {carpeta}")
+    salida, grados = {}, []
+    for g in fisicas:
+        grado = int(g.name[1:])
+        ref = {d["caso_id"]: d["mcp"] for _, d in registros(g / "referencia", recursivo=False)
+               if (d.get("mcp") or {}).get("final_state")}
+        if not ref:
+            continue
+        curvas = {}                                   # (orbita, integrador) -> [(nfev, error)]
+        for sub, d in registros(g):
+            if sub.split("/")[0] in ("referencia", "plots"):
+                continue
+            m, r = d.get("mcp") or {}, ref.get(d["caso_id"])
+            nfev = (m.get("timing") or {}).get("nfev")
+            if r is None or not m.get("final_state") or not nfev:
+                continue
+            if abs(float(m["final_time_s"]) - float(r["final_time_s"])) > 1e-3:
+                continue
+            error = max(norm(array(m["final_state"][:3]) - array(r["final_state"][:3])) * 1e3, 1e-6)
+            curvas.setdefault((d["caso_id"], _nombre_corto(d)), []).append((float(nfev), error))
+        orbitas = sorted({o for o, _ in curvas})
+        integradores = sorted({i for _, i in curvas})
+        medias = {i: [] for i in integradores}
+        tramos = {}
+        for o in orbitas:
+            c = {i: sorted(curvas[(o, i)]) for i in integradores
+                 if len(curvas.get((o, i), [])) >= 2}
+            if len(c) < 2:
+                continue
+            lo = max(min(n for n, _ in v) for v in c.values())
+            hi = min(max(n for n, _ in v) for v in c.values())
+            if lo >= hi:
+                continue
+            n = linspace(log10(lo), log10(hi), 60)
+            for i, v in c.items():
+                x = log10(array([p[0] for p in v])); y = log10(array([p[1] for p in v]))
+                medias[i].append(float(mean(interp(n, x, y))))
+            tramos[o] = (lo, hi)
+        res = {i: 10 ** mean(v) for i, v in medias.items() if v}
+        if res:
+            salida[grado] = {"error_medio_m": res, "tramo_nfev": tramos}
+            grados.append(grado)
+    if not grados:
+        raise GmatError("RESULTS_UNAVAILABLE",
+                        "Ninguna física tiene curvas que compartan un tramo de evaluaciones")
+    colores = {"GBS armónica (AC)": "#ff7f0e", "GBS Bulirsch (BU)": "#d62728", "PD78 (GMAT)": "black"}
+    marcas = {"GBS armónica (AC)": "o", "GBS Bulirsch (BU)": "s", "PD78 (GMAT)": "^"}
+    ax = fig.add_subplot()
+    nombres = sorted({i for g in grados for i in salida[g]["error_medio_m"]})
+    # sombreado vertical: el integrador con menos error en cada física
+    bordes = [grados[0] - 0.5 * (grados[1] - grados[0]) if len(grados) > 1 else grados[0] - 1]
+    bordes += [0.5 * (a + b) for a, b in zip(grados, grados[1:])]
+    bordes += [grados[-1] + 0.5 * (grados[-1] - grados[-2]) if len(grados) > 1 else grados[-1] + 1]
+    mejor = {}
+    for k, g in enumerate(grados):
+        e = salida[g]["error_medio_m"]
+        mejor[g] = min(e, key=e.get)
+        ax.axvspan(bordes[k], bordes[k + 1], color=colores.get(mejor[g], "grey"), alpha=0.12, lw=0)
+    for i in nombres:
+        gs = [g for g in grados if i in salida[g]["error_medio_m"]]
+        ax.semilogy(gs, [salida[g]["error_medio_m"][i] for g in gs], marker=marcas.get(i, "o"),
+                    color=colores.get(i), label=i, lw=1.8, ms=6)
+    ax.set_xticks(grados)
+    ax.set_xlim(bordes[0], bordes[-1])
+    ax.set(xlabel="Grado y orden de la gravedad lunar (LP165P)",
+           ylabel="Error medio de posición al final [m]\n(mismo tramo de evaluaciones de f)",
+           title="Error con las mismas evaluaciones de f según la física "
+                 "(sombreado: el integrador con menos error)")
+    ax.legend(fontsize=9, frameon=False)
+    return {"por_grado": {str(g): {"mejor": mejor[g],
+                                    "error_medio_m": salida[g]["error_medio_m"],
+                                    "tramo_nfev": {o: list(t) for o, t in salida[g]["tramo_nfev"].items()}}
+                          for g in grados}}
+
 # ---------------------------------------------------------------------- común
 def dibujar_barrido(carpeta: Path, kind: str, referencia: Path | None = None,
                     salida: Path | None = None) -> dict:
@@ -446,6 +549,7 @@ def dibujar_barrido(carpeta: Path, kind: str, referencia: Path | None = None,
     try:
         funciones = {"vida": _vida, "periapsis": _periapsis, "coste": _coste, "tiempos": _tiempos,
                      "speedup": _speedup, "gantt": _gantt, "grado": _grado,
+                     "error_vs_grado": _error_vs_grado,
                      "trabajo_precision": lambda f, c: _trabajo_precision(f, c, referencia)}
         extra = funciones[kind](fig, carpeta)
         for eje in fig.axes:

@@ -1,0 +1,34 @@
+{
+ "caso_id": "i76",
+ "caso": {
+  "inc": 76.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "grado": 50,
+  "dias": 10.0
+ },
+ "config": {
+  "integrador": "GBS Bulirsch 1e-13 (referencia)",
+  "rtol": 1e-13,
+  "atol": 1e-13
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   718.2547653614075,
+   -207.4787867746321,
+   1680.3515210144915,
+   -1.511646878734314,
+   -0.12217956395607993,
+   0.6025757532497511
+  ],
+  "final_time_s": 864000.0,
+  "timing": {
+   "nfev": 448821,
+   "total_s": 19.09
+  }
+ }
+}

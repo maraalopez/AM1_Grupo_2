@@ -1,0 +1,61 @@
+{
+ "caso_id": "Luna_i27",
+ "caso": {
+  "caso_id": "Luna_i27",
+  "script": "Luna_i27.script",
+  "inc": 27.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "raan": 0.0,
+  "aop": 0.0,
+  "ta": 0.0,
+  "epoca": "24 Apr 1972 22:00:00.000",
+  "grado": 15,
+  "horizonte_dias": 10,
+  "estado_LunaMJ2000Eq": [
+   1832.786783541495,
+   114.5306359665774,
+   0.0,
+   -0.06594284866747804,
+   1.055256355531828,
+   1.246840254422166
+  ]
+ },
+ "config": {
+  "integrador": "gmat:PrinceDormand78",
+  "rtol": 1e-07,
+  "atol": 1e-07,
+  "opciones": {},
+  "horizonte_dias": 10,
+  "etapas_asumidas": 13,
+  "hasta_dias": 10,
+  "referencia": "C:\\Users\\noabe\\OneDrive\\Escritorio\\Master\\Cuatri 1\\AM I\\NEW Github\\AM1_Grupo_2\\PEI2\\resultados\\fisica_NOA\\g15\\referencia\\resumen.csv"
+ },
+ "resultado": {
+  "vida_dias": 9.999999999996362,
+  "choco": false,
+  "e_final": 0.008715851690718528,
+  "altitud_final": 108.8734812809109
+ },
+ "t_pared_s": 1.020437,
+ "mcp": {
+  "timing": {
+   "nfev": 32643,
+   "total_s": 1.020437
+  },
+  "stats": {
+   "n_aceptados": 2511,
+   "n_rechazados": null
+  },
+  "nfev_origen": "estimado",
+  "final_state": [
+   79.47685128622106,
+   1201.443082658632,
+   1400.677833940601,
+   -1.622441778251158,
+   0.09495559903123435,
+   -0.00483845446691139
+  ],
+  "final_time_s": 863999.9999996857
+ }
+}

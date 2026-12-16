@@ -1,0 +1,3 @@
+caso_id,inc,raan,aop,vida_dias,choco,nfev,nfev_origen,n_aceptados,n_rechazados,t_total_s,t_gmat_s,t_integrador_s,t_pared_s,sesiones,t_barrido_s,sesion,t_inicio_s,t_fin_s
+Luna_i27,27.0,0.0,0.0,10.0,False,46383,contado_mcp,812,2,1.921686900000168,1.1696195000304215,0.7520673999697465,4.189,2,4.229,0,0.000,4.189
+Luna_i40,40.0,0.0,0.0,10.0,False,46340,contado_mcp,811,2,1.888004799999635,1.142658400041455,0.74534639995818,4.218,2,4.229,1,0.001,4.218

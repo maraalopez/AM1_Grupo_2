@@ -1,0 +1,34 @@
+{
+ "caso_id": "i76",
+ "caso": {
+  "inc": 76.0,
+  "alt": 100.0,
+  "ecc": 0.001,
+  "grado": 50,
+  "dias": 10.0
+ },
+ "config": {
+  "integrador": "AC · armónica con control de orden",
+  "rtol": 1e-10,
+  "atol": 1e-10
+ },
+ "resultado": {
+  "choco": false,
+  "vida_dias": 10.0
+ },
+ "mcp": {
+  "final_state": [
+   718.2549700902473,
+   -207.47877047385631,
+   1680.3514398219575,
+   -1.5116468017049227,
+   -0.12217958621473804,
+   0.6025759330036038
+  ],
+  "final_time_s": 864000.0,
+  "timing": {
+   "nfev": 216566,
+   "total_s": 9.417
+  }
+ }
+}

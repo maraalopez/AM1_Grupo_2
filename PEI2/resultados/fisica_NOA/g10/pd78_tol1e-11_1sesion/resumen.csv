@@ -1,0 +1,3 @@
+caso_id,inc,raan,aop,vida_dias,choco,nfev,nfev_origen,n_aceptados,n_rechazados,t_total_s,t_gmat_s,t_integrador_s,t_pared_s,sesiones,t_barrido_s
+Luna_i27,27.0,0.0,0.0,10.00000000000364,False,89817,estimado,6909,,2.042,,,2.042,1,
+Luna_i40,40.0,0.0,0.0,10.00000000000364,False,89271,estimado,6867,,1.813,,,1.813,1,
